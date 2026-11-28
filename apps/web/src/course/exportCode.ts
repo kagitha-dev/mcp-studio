@@ -6,6 +6,8 @@
 import type { CourseInput, CourseState } from "./state";
 
 export type Language = "python" | "java";
+/** Which piece the learner is taking home. */
+export type Kind = "server" | "client";
 
 export interface ExportFile {
   path: string;
@@ -22,10 +24,16 @@ export const PINNED = {
 
 export const PORT = 8000;
 
-export const LANGUAGES: { id: Language; label: string; mainFile: string; needs: string }[] = [
-  { id: "python", label: "Python", mainFile: "server.py", needs: "Python 3.10 or newer" },
-  { id: "java", label: "Java", mainFile: "src/main/java/studio/Main.java", needs: "Java 21 and Maven" },
+export const LANGUAGES: { id: Language; label: string; needs: string }[] = [
+  { id: "python", label: "Python", needs: "Python 3.10 or newer" },
+  { id: "java", label: "Java", needs: "Java 21 and Maven" },
 ];
+
+/** The file worth peeking at: the one that holds the learner's own work. */
+export function mainFile(language: Language, kind: Kind): string {
+  if (language === "python") return kind === "server" ? "server.py" : "client.py";
+  return kind === "server" ? "src/main/java/studio/Main.java" : "src/main/java/studio/Client.java";
+}
 
 type Part = { text: string } | { input: CourseInput; filter?: string };
 
@@ -246,20 +254,20 @@ public class Main {
 `;
 }
 
-function javaPom(state: CourseState): string {
+function javaPom(name: string, mainClass: string, withWebServer: boolean): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
   <groupId>studio</groupId>
-  <artifactId>${state.serverName.toLowerCase().replace(/[^a-z0-9.-]+/g, "-") || "mcp-server"}</artifactId>
+  <artifactId>${name.toLowerCase().replace(/[^a-z0-9.-]+/g, "-") || "mcp-project"}</artifactId>
   <version>0.1.0</version>
 
   <properties>
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <exec.mainClass>studio.Main</exec.mainClass>
+    <exec.mainClass>${mainClass}</exec.mainClass>
   </properties>
 
   <dependencies>
@@ -269,13 +277,17 @@ function javaPom(state: CourseState): string {
       <artifactId>mcp</artifactId>
       <version>${PINNED.javaSdk}</version>
     </dependency>
-    <!-- A small web server to serve MCP over HTTP -->
+${
+  withWebServer
+    ? `    <!-- A small web server to serve MCP over HTTP -->
     <dependency>
       <groupId>org.eclipse.jetty.ee11</groupId>
       <artifactId>jetty-ee11-servlet</artifactId>
       <version>${PINNED.jetty}</version>
     </dependency>
-  </dependencies>
+`
+    : ""
+}  </dependencies>
 
   <build>
     <plugins>
@@ -318,38 +330,197 @@ Everything is in \`src/main/java/studio/Main.java\`. Add another \`McpSyncTool\`
 `;
 }
 
+/* ---------- The client ---------- */
+
+/** The example values from chapter 1, as the arguments of a first call. */
+function exampleArguments(state: CourseState): [string, string | number][] {
+  return state.inputs.map((input) => {
+    const example = input.example.trim();
+    if (input.type === "number") return [input.name, Number.isFinite(Number(example)) && example !== "" ? Number(example) : 1];
+    return [input.name, example || "example"];
+  });
+}
+
+function pythonClient(state: CourseState): string {
+  const args = exampleArguments(state)
+    .map(([name, value]) => `${quote(name)}: ${JSON.stringify(value)}`)
+    .join(", ");
+  return `"""${state.clientName}: an MCP client, built in MCP Studio."""
+
+import asyncio
+
+from mcp import Client, Implementation
+
+# Where your server is running. Start it first.
+SERVER = "http://127.0.0.1:${PORT}/mcp"
+
+
+async def main():
+    # The client signs every message with its name.
+    me = Implementation(name=${quote(state.clientName)}, version="0.1.0")
+
+    # Connecting sends the first message: "Who are you?" (server/discover)
+    async with Client(SERVER, client_info=me) as client:
+        print("Connected to", client.server_info.name)
+
+        # "What tools do you have?" (tools/list)
+        listing = await client.list_tools()
+        for tool in listing.tools:
+            print("Tool:", tool.name, "-", tool.description)
+
+        # "Please run this one." (tools/call)
+        result = await client.call_tool(${quote(state.toolName)}, {${args}})
+        for part in result.content:
+            print("Reply:", part.text)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
+`;
+}
+
+function pythonClientReadme(state: CourseState): string {
+  return `# ${state.clientName}
+
+An MCP client, built in MCP Studio. It talks to your \`${state.serverName}\` server
+using the official MCP Python SDK.
+
+## Run it
+
+1. Start your server first (the download from chapter 1). It should be running at
+   \`http://127.0.0.1:${PORT}/mcp\`.
+2. In another terminal, run the client. You need Python 3.10 or newer.
+
+\`\`\`
+python -m venv .venv
+source .venv/bin/activate      # on Windows: .venv\\Scripts\\activate
+pip install -r requirements.txt
+python client.py
+\`\`\`
+
+It sends the same three messages you sent in chapter 2: who are you, what tools
+do you have, and please run \`${state.toolName}\`.
+
+## Change it
+
+Everything is in \`client.py\`. Change \`SERVER\` to talk to a different MCP server,
+or change the arguments passed to \`call_tool\`.
+`;
+}
+
+function javaClient(state: CourseState): string {
+  const args = exampleArguments(state)
+    .map(([name, value]) => `${quote(name)}, ${JSON.stringify(value)}`)
+    .join(", ");
+  return `package studio;
+
+import java.util.Map;
+
+import io.modelcontextprotocol.modern.McpSchema.CallToolResult;
+import io.modelcontextprotocol.modern.McpSchema.Implementation;
+import io.modelcontextprotocol.modern.McpSchema.Tool;
+import io.modelcontextprotocol.modern.client.McpClient;
+import io.modelcontextprotocol.modern.client.McpSyncClient;
+import io.modelcontextprotocol.modern.client.transport.HttpClientMcpTransport;
+
+/** ${state.clientName}: an MCP client, built in MCP Studio. */
+public class Client {
+
+    // Where your server is running. Start it first.
+    static final String SERVER = "http://127.0.0.1:${PORT}/mcp";
+
+    public static void main(String[] args) {
+        HttpClientMcpTransport transport = HttpClientMcpTransport.builder(SERVER).build();
+
+        // The client signs every message with its name.
+        McpSyncClient client = McpClient.sync(transport)
+            .clientInfo(Implementation.builder(${quote(state.clientName)}, "0.1.0").build())
+            .build();
+
+        // "Who are you?" (server/discover)
+        var server = client.discover();
+        System.out.println("Connected. The server offers: " + server.capabilities());
+
+        // "What tools do you have?" (tools/list)
+        for (Tool tool : client.listTools().list().tools()) {
+            System.out.println("Tool: " + tool.name() + " - " + tool.description());
+        }
+
+        // "Please run this one." (tools/call)
+        CallToolResult result = client.tool(${quote(state.toolName)})
+            .arguments(Map.of(${args}))
+            .call();
+        System.out.println("Reply: " + result.content());
+    }
+}
+`;
+}
+
+function javaClientReadme(state: CourseState): string {
+  return `# ${state.clientName}
+
+An MCP client, built in MCP Studio. It talks to your \`${state.serverName}\` server
+using the official MCP Java SDK.
+
+## Run it
+
+1. Start your server first (the download from chapter 1). It should be running at
+   \`http://127.0.0.1:${PORT}/mcp\`.
+2. In another terminal, run the client. You need Java 21 or newer and Maven.
+
+\`\`\`
+mvn compile exec:java
+\`\`\`
+
+It sends the same three messages you sent in chapter 2: who are you, what tools
+do you have, and please run \`${state.toolName}\`.
+
+## Change it
+
+Everything is in \`src/main/java/studio/Client.java\`. Change \`SERVER\` to talk to a
+different MCP server, or change the arguments of the tool call.
+`;
+}
+
 /* ---------- Files and zip ---------- */
 
-export function exportFiles(state: CourseState, language: Language): ExportFile[] {
-  if (language === "python") {
+export function exportFiles(state: CourseState, language: Language, kind: Kind = "server"): ExportFile[] {
+  const requirements = { path: "requirements.txt", content: `mcp==${PINNED.pythonSdk}\n` };
+  if (kind === "client") {
+    if (language === "python") return [{ path: "client.py", content: pythonClient(state) }, requirements, { path: "README.md", content: pythonClientReadme(state) }];
     return [
-      { path: "server.py", content: pythonServer(state) },
-      { path: "requirements.txt", content: `mcp==${PINNED.pythonSdk}\n` },
-      { path: "README.md", content: pythonReadme(state) },
+      { path: "src/main/java/studio/Client.java", content: javaClient(state) },
+      { path: "pom.xml", content: javaPom(state.clientName, "studio.Client", false) },
+      { path: "README.md", content: javaClientReadme(state) },
     ];
   }
+  if (language === "python") return [{ path: "server.py", content: pythonServer(state) }, requirements, { path: "README.md", content: pythonReadme(state) }];
   return [
     { path: "src/main/java/studio/Main.java", content: javaMain(state) },
-    { path: "pom.xml", content: javaPom(state) },
+    { path: "pom.xml", content: javaPom(state.serverName, "studio.Main", true) },
     { path: "README.md", content: javaReadme(state) },
   ];
 }
 
-export function zipName(state: CourseState, language: Language): string {
-  return `${state.serverName || "mcp-server"}-${language}.zip`;
+function projectName(state: CourseState, kind: Kind): string {
+  return (kind === "server" ? state.serverName : state.clientName) || `mcp-${kind}`;
+}
+
+export function zipName(state: CourseState, language: Language, kind: Kind = "server"): string {
+  return `${projectName(state, kind)}-${language}.zip`;
 }
 
 /** Builds the zip in the browser and hands it to the learner. Nothing is uploaded. */
-export async function downloadZip(state: CourseState, language: Language): Promise<void> {
+export async function downloadZip(state: CourseState, language: Language, kind: Kind = "server"): Promise<void> {
   const { strToU8, zipSync } = await import("fflate");
-  const folder = state.serverName || "mcp-server";
+  const folder = projectName(state, kind);
   const entries: Record<string, Uint8Array> = {};
-  for (const file of exportFiles(state, language)) entries[`${folder}/${file.path}`] = strToU8(file.content);
+  for (const file of exportFiles(state, language, kind)) entries[`${folder}/${file.path}`] = strToU8(file.content);
   const bytes = zipSync(entries);
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/zip" }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = zipName(state, language);
+  link.download = zipName(state, language, kind);
   document.body.appendChild(link);
   link.click();
   link.remove();

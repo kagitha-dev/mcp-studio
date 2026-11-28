@@ -52,9 +52,10 @@ export function StepCard({ title, lead, next, onBack, onNext, blocker, children 
             {next}
           </button>
         )}
-        {nudge && (
+        {/* The reminder goes away as soon as the learner has done the thing. */}
+        {nudge && blocker() && (
           <span className="c-nudge" role="alert">
-            {nudge}
+            {blocker()}
           </span>
         )}
       </div>
