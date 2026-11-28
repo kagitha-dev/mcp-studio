@@ -1,5 +1,5 @@
 /* The course look: soft, round and roomy. One thing on screen at a time. */
-body:has(.course) { background: #f4f6ff; }
+html:has(.course), body:has(.course) { background: #f4f6ff; }
 
 .course {
   --c-ground: #f4f6ff;
@@ -64,7 +64,12 @@ body:has(.course) { background: #f4f6ff; }
 .c-picture-side { flex: 1 1 170px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .c-picture-side strong { font-size: 18px; }
 .c-picture-side span { font-size: 15px; font-weight: 600; color: var(--c-muted); }
-@media (max-width: 520px) { .c-arrow { transform: rotate(90deg); } }
+@media (max-width: 520px) {
+  .c-arrow { transform: rotate(90deg); }
+  .c-picture { flex-direction: column; }
+  .c-picture > .c-picture-side { flex: none; }
+  .c-picture > .c-hostbox { flex: none; align-self: stretch; }
+}
 
 /* Fields */
 .c-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
@@ -106,7 +111,7 @@ select.c-input { appearance: auto; }
 
 /* Chapter 2: messages */
 .c-picture-3 { gap: 8px; padding: 24px 12px; }
-.c-picture-3 .c-picture-side { flex: 1 1 120px; overflow-wrap: anywhere; }
+.c-picture-3 .c-picture-side { flex: 1 1 100px; overflow-wrap: anywhere; }
 .c-picture-3 .c-arrow { width: 40px; flex: none; }
 .c-ask { display: flex; align-items: flex-start; gap: 14px; }
 .c-ask svg { flex: none; }
@@ -125,6 +130,31 @@ select.c-input { appearance: auto; }
 .c-code-label-inline { margin: 0; color: var(--c-primary); }
 .c-code-small { font-size: 13px; padding: 10px 14px; border-radius: 12px; }
 .c-plan-item a { font-size: 15px; font-weight: 700; }
+
+/* Chapter 3: the host */
+.c-hostbox { flex: 2 1 190px; display: flex; flex-direction: column; gap: 10px; border: 3px dashed #8a90c4; border-radius: 20px; padding: 12px; background: #fff; }
+.c-hostbox-label { font-size: 14px; font-weight: 800; color: var(--c-primary); text-align: center; }
+.c-hostbox-inside { display: flex; gap: 8px; }
+.c-hostbox-inside .c-picture-side { flex: 1 1 70px; }
+.c-bubble-person { background: var(--c-text); color: #fff; border-radius: 6px 20px 20px 20px; }
+.c-round { align-self: flex-start; font-size: 14px; font-weight: 800; color: var(--c-primary); background: var(--c-soft); border-radius: 999px; padding: 4px 12px; }
+.c-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.course .c-choice { min-height: 64px; padding: 12px 18px; border: 3px solid var(--c-text); border-radius: 18px; background: #fff; color: var(--c-text); font: 700 18px Nunito, system-ui, sans-serif; box-shadow: 0 4px 0 var(--c-text); }
+.course .c-choice:hover:not(:disabled) { background: var(--c-soft); }
+.course .c-choice:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--c-text); }
+.c-verdict { margin: 0; border-radius: 16px; padding: 14px 18px; font-size: 17px; font-weight: 600; line-height: 1.5; background: #ffe9e6; color: #7a1b20; }
+.c-verdict.ok { background: #e0f4ea; color: #0f4d36; }
+.c-chat { display: flex; flex-direction: column; gap: 10px; border: 3px solid var(--c-line); border-radius: 20px; padding: 16px; }
+.c-chat-title { font-size: 14px; font-weight: 800; color: var(--c-muted); }
+.c-chat-line { margin: 0; max-width: 85%; padding: 10px 16px; font-size: 17px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-wrap; }
+.c-chat-line.person { align-self: flex-end; background: var(--c-text); color: #fff; border-radius: 18px 18px 6px 18px; }
+.c-chat-line.app { align-self: flex-start; background: var(--c-soft); border-radius: 18px 18px 18px 6px; }
+.c-chat-tool { margin: 0; align-self: flex-start; font: 600 13px "JetBrains Mono", ui-monospace, Menlo, monospace; color: var(--c-muted); background: var(--c-ground); border-radius: 8px; padding: 4px 10px; }
+.c-trip { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.c-moment { display: flex; align-items: center; gap: 14px; border-radius: 18px; padding: 12px 16px; background: var(--c-ground); font-size: 17px; line-height: 1.45; color: var(--c-text-2); opacity: 0.45; transition: opacity 0.3s, background 0.3s, transform 0.3s; overflow-wrap: anywhere; }
+.c-moment svg { flex: none; }
+.c-moment.seen { opacity: 1; }
+.c-moment.now { opacity: 1; background: #fff3c4; transform: scale(1.02); }
 
 /* Chapter done */
 .c-recap { margin: 0; display: flex; flex-direction: column; gap: 10px; }

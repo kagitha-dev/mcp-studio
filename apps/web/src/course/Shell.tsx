@@ -1,16 +1,17 @@
 import type { ReactNode } from "react";
 import { useStore } from "../lib/store";
-import { clientUnlocked, course } from "./state";
+import { clientUnlocked, course, hostUnlocked } from "./state";
 
 const CHAPTERS = [
   { n: 1, name: "Server", href: "#/learn" },
   { n: 2, name: "Client", href: "#/client" },
-  { n: 3, name: "Host", href: null },
+  { n: 3, name: "Host", href: "#/host" },
 ];
 
 /** The frame around every course screen: the wordmark and the three chapters. Nothing else. */
 export function Shell({ chapter, children }: { chapter: number | null; children: ReactNode }) {
   const clientOpen = useStore(course, clientUnlocked);
+  const hostOpen = useStore(course, hostUnlocked);
   return (
     <div className="course">
       <header className="c-header">
@@ -25,7 +26,7 @@ export function Shell({ chapter, children }: { chapter: number | null; children:
         <ol className="c-chapters" aria-label="Chapters">
           {CHAPTERS.map((item) => {
             const current = item.n === chapter;
-            const open = item.n === 1 || (item.n === 2 && clientOpen);
+            const open = item.n === 1 || (item.n === 2 && clientOpen) || (item.n === 3 && hostOpen);
             const inner = (
               <>
                 <span className="c-chapter-n" aria-hidden="true">
@@ -43,7 +44,7 @@ export function Shell({ chapter, children }: { chapter: number | null; children:
                 ) : (
                   <span className={current ? "c-chapter current" : "c-chapter locked"}>
                     {inner}
-                    <span className="sr-only"> ({item.href ? "finish the chapter before it first" : "coming soon"})</span>
+                    <span className="sr-only"> (finish the chapter before it first)</span>
                   </span>
                 )}
               </li>
@@ -81,6 +82,24 @@ export function Messenger({ size = 72 }: { size?: number }) {
     <svg width={size} height={(size * 64) / 72} viewBox="0 0 72 64" fill="none" aria-hidden="true">
       <rect x="6" y="12" width="60" height="42" rx="10" fill="#FF7A59" />
       <path d="M12 20l24 17 24-17" stroke="#1B1D3A" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function Person({ size = 72 }: { size?: number }) {
+  return (
+    <svg width={size} height={(size * 64) / 72} viewBox="0 0 72 64" fill="none" aria-hidden="true">
+      <circle cx="36" cy="20" r="13" fill="#1B1D3A" />
+      <path d="M12 60c0-13 11-22 24-22s24 9 24 22" fill="#1B1D3A" />
+    </svg>
+  );
+}
+
+export function Model({ size = 72 }: { size?: number }) {
+  return (
+    <svg width={size} height={(size * 64) / 72} viewBox="0 0 72 64" fill="none" aria-hidden="true">
+      <rect x="10" y="6" width="52" height="52" rx="16" fill="#12948E" />
+      <path d="M36 16l4.5 11.5L52 32l-11.5 4.5L36 48l-4.5-11.5L20 32l11.5-4.5L36 16Z" fill="#fff" />
     </svg>
   );
 }

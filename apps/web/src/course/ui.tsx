@@ -75,3 +75,13 @@ export function RealMessages({ exchange, note }: { exchange: Exchange; note: str
     </details>
   );
 }
+
+/** Clears everything the learner made. Asks once more before doing it. */
+export function StartOver({ label, onDone }: { label: string; onDone: () => void }) {
+  const [sure, setSure] = useState(false);
+  return (
+    <button type="button" className="c-btn c-btn-quiet" onClick={() => (sure ? onDone() : setSure(true))} onBlur={() => setSure(false)}>
+      {sure ? "This clears everything. Click again to confirm" : label}
+    </button>
+  );
+}
