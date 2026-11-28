@@ -1,13 +1,16 @@
 import type { ReactNode } from "react";
+import { useStore } from "../lib/store";
+import { clientUnlocked, course } from "./state";
 
 const CHAPTERS = [
-  { n: 1, name: "Server" },
-  { n: 2, name: "Client" },
-  { n: 3, name: "Host" },
+  { n: 1, name: "Server", href: "#/learn" },
+  { n: 2, name: "Client", href: "#/client" },
+  { n: 3, name: "Host", href: null },
 ];
 
 /** The frame around every course screen: the wordmark and the three chapters. Nothing else. */
 export function Shell({ chapter, children }: { chapter: number | null; children: ReactNode }) {
+  const clientOpen = useStore(course, clientUnlocked);
   return (
     <div className="course">
       <header className="c-header">
@@ -22,14 +25,27 @@ export function Shell({ chapter, children }: { chapter: number | null; children:
         <ol className="c-chapters" aria-label="Chapters">
           {CHAPTERS.map((item) => {
             const current = item.n === chapter;
-            const locked = item.n > 1;
-            return (
-              <li key={item.n} className={current ? "c-chapter current" : "c-chapter"} aria-current={current ? "step" : undefined}>
+            const open = item.n === 1 || (item.n === 2 && clientOpen);
+            const inner = (
+              <>
                 <span className="c-chapter-n" aria-hidden="true">
                   {item.n}
                 </span>
                 {item.name}
-                {locked && <span className="sr-only"> (coming soon)</span>}
+              </>
+            );
+            return (
+              <li key={item.n}>
+                {open && item.href ? (
+                  <a className={current ? "c-chapter current" : "c-chapter"} href={item.href} aria-current={current ? "step" : undefined}>
+                    {inner}
+                  </a>
+                ) : (
+                  <span className={current ? "c-chapter current" : "c-chapter locked"}>
+                    {inner}
+                    <span className="sr-only"> ({item.href ? "finish the chapter before it first" : "coming soon"})</span>
+                  </span>
+                )}
               </li>
             );
           })}
@@ -56,6 +72,15 @@ export function Toolbox({ size = 72 }: { size?: number }) {
       <rect x="6" y="20" width="60" height="38" rx="10" fill="#FFC940" />
       <path d="M26 20v-6a6 6 0 0 1 6-6h8a6 6 0 0 1 6 6v6" stroke="#1B1D3A" strokeWidth="4" strokeLinecap="round" />
       <rect x="29" y="33" width="14" height="10" rx="3" fill="#1B1D3A" />
+    </svg>
+  );
+}
+
+export function Messenger({ size = 72 }: { size?: number }) {
+  return (
+    <svg width={size} height={(size * 64) / 72} viewBox="0 0 72 64" fill="none" aria-hidden="true">
+      <rect x="6" y="12" width="60" height="42" rx="10" fill="#FF7A59" />
+      <path d="M12 20l24 17 24-17" stroke="#1B1D3A" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

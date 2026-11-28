@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
+import { Progress, RealMessages, StepCard } from "./ui";
 import { useStore } from "../lib/store";
 import { learner } from "../runtime/instances";
 import { errorOf, resultOf, type Exchange } from "../runtime/runtime";
@@ -33,22 +34,7 @@ export function Chapter1() {
   }
   return (
     <Shell chapter={1}>
-      <div className="c-progress">
-        <span className="c-progress-label">
-          Step {state.step} of {CHAPTER_1_STEPS}
-        </span>
-        <div className="c-bars" aria-hidden="true">
-          {Array.from({ length: CHAPTER_1_STEPS }, (_, i) => (
-            <span key={i} className={i < state.step ? "c-bar on" : "c-bar"} />
-          ))}
-        </div>
-        {state.step > 1 && (
-          <span className="c-sofar">
-            <Toolbox size={26} />
-            {state.serverName}
-          </span>
-        )}
-      </div>
+      <Progress step={state.step} total={CHAPTER_1_STEPS} label={state.step > 1 ? state.serverName : undefined} />
       {state.step === 1 && <NameStep state={state} />}
       {state.step === 2 && <ToolStep state={state} />}
       {state.step === 3 && <InputsStep state={state} />}
@@ -58,41 +44,18 @@ export function Chapter1() {
   );
 }
 
-/** One screen: a title, a sentence or two, one thing to do, and Back / Next. */
 function Step({ state, title, lead, next, canFinish = true, children }: { state: CourseState; title: string; lead: ReactNode; next: string; canFinish?: boolean; children: ReactNode }) {
-  const [nudge, setNudge] = useState<string | null>(null);
-  const forward = () => {
-    const issue = problem(state, state.step);
-    setNudge(issue);
-    if (!issue) goTo(state.step + 1);
-  };
   return (
-    <section className="c-card" aria-labelledby="step-title">
-      <div className="c-stack-s">
-        <h1 id="step-title" className="c-title">
-          {title}
-        </h1>
-        <p className="c-lead">{lead}</p>
-      </div>
+    <StepCard
+      title={title}
+      lead={lead}
+      next={canFinish ? next : undefined}
+      onBack={state.step > 1 ? () => goTo(state.step - 1) : undefined}
+      onNext={() => goTo(state.step + 1)}
+      blocker={() => problem(state, state.step)}
+    >
       {children}
-      <div className="c-nav">
-        {state.step > 1 && (
-          <button type="button" className="c-btn c-btn-quiet" onClick={() => goTo(state.step - 1)}>
-            Back
-          </button>
-        )}
-        {canFinish && (
-          <button type="button" className="c-btn c-btn-primary" onClick={forward}>
-            {next}
-          </button>
-        )}
-        {nudge && (
-          <span className="c-nudge" role="alert">
-            {nudge}
-          </span>
-        )}
-      </div>
-    </section>
+    </StepCard>
   );
 }
 
@@ -335,16 +298,7 @@ function RunStep({ state }: { state: CourseState }) {
               </div>
             </div>
             <p className="c-win">It works. You just built a working MCP server.</p>
-            {result.exchange && (
-              <details className="c-details">
-                <summary>Curious? See the real messages</summary>
-                <p className="c-hint">This is exactly what was sent to your server and what it sent back. You don't need to read it yet. Chapter 2 explains it.</p>
-                <span className="c-code-label">Sent to your server</span>
-                <pre className="c-code">{JSON.stringify(result.exchange.request.body, null, 2)}</pre>
-                <span className="c-code-label">What it sent back</span>
-                <pre className="c-code">{JSON.stringify(result.exchange.response.body, null, 2)}</pre>
-              </details>
-            )}
+            {result.exchange && <RealMessages exchange={result.exchange} note="This is exactly what was sent to your server and what it sent back. You don't need to read it yet. Chapter 2 explains it." />}
           </>
         )}
       </div>
@@ -433,9 +387,12 @@ function Done({ state }: { state: CourseState }) {
       <TakeHome state={state} />
       <div className="c-next">
         <strong>Next: build a client</strong>
-        <span>Just now, this page talked to your server for you. In chapter 2 you build the piece that does the talking. Coming soon.</span>
+        <span>Just now, this page talked to your server for you. In chapter 2 you build the piece that does the talking.</span>
       </div>
       <div className="c-nav">
+        <a className="c-btn c-btn-primary" href="#/client">
+          Start chapter 2
+        </a>
         <button type="button" className="c-btn c-btn-quiet c-btn-outline" onClick={() => goTo(1)}>
           Change my server
         </button>

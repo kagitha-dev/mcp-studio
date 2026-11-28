@@ -1,17 +1,25 @@
 import { useStore } from "../lib/store";
-import { AppBubble, Shell, Toolbox } from "./Shell";
-import { course, DONE_STEP } from "./state";
+import { AppBubble, Messenger, Shell, Toolbox } from "./Shell";
+import { CLIENT_DONE_STEP, course, DONE_STEP } from "./state";
 
 export function Welcome() {
   const step = useStore(course, (s) => s.step);
+  const clientStep = useStore(course, (s) => s.clientStep);
   const started = step > 1;
   const finished = step >= DONE_STEP;
+  const clientFinished = clientStep >= CLIENT_DONE_STEP;
+  const go = !finished
+    ? { href: "#/learn", label: started ? "Carry on where I left off" : "Start chapter 1" }
+    : !clientFinished
+      ? { href: "#/client", label: clientStep > 1 ? "Carry on with chapter 2" : "Start chapter 2" }
+      : { href: "#/client", label: "See what I built" };
 
   return (
     <Shell chapter={null}>
       <div className="c-welcome">
         <div className="c-welcome-art" aria-hidden="true">
           <AppBubble size={84} />
+          <Messenger size={84} />
           <Toolbox size={84} />
         </div>
         <h1 className="c-title c-title-xl">Learn MCP by building it</h1>
@@ -19,10 +27,10 @@ export function Welcome() {
           MCP is how AI apps get new abilities, like checking the weather or reading your files. You'll build each piece yourself, one small step at a
           time. No setup, and no experience needed.
         </p>
-        <a className="c-btn c-btn-primary" href="#/learn">
-          {finished ? "Open my server" : started ? "Carry on where I left off" : "Start chapter 1"}
+        <a className="c-btn c-btn-primary" href={go.href}>
+          {go.label}
         </a>
-        <p className="c-hint">About 5 minutes. It all runs in this browser tab.</p>
+        <p className="c-hint">About 5 minutes a chapter. It all runs in this browser tab.</p>
 
         <ol className="c-plan">
           <li className="c-plan-item">
@@ -31,14 +39,15 @@ export function Welcome() {
               <strong>Build a server</strong>
               <span>The helper that does something useful.</span>
             </div>
+            {finished ? <a href="#/learn">Done · open</a> : null}
           </li>
-          <li className="c-plan-item later">
+          <li className={finished ? "c-plan-item" : "c-plan-item later"}>
             <span className="c-plan-n">2</span>
             <div>
               <strong>Build a client</strong>
               <span>The messenger that talks to your server.</span>
             </div>
-            <em>Coming soon</em>
+            {clientFinished ? <a href="#/client">Done · open</a> : finished ? null : <em>After chapter 1</em>}
           </li>
           <li className="c-plan-item later">
             <span className="c-plan-n">3</span>

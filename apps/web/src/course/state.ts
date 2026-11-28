@@ -23,11 +23,18 @@ export interface CourseState {
   reply: string;
   /** True once the learner has run their tool successfully. */
   ran: boolean;
+  /** Chapter 2. Steps 1-5, then 6 is its "chapter done" screen. */
+  clientName: string;
+  clientStep: number;
+  /** The kinds of message the learner's client has sent so far. */
+  clientSent: string[];
 }
 
 export const CHAPTER_1_STEPS = 5;
 export const DONE_STEP = CHAPTER_1_STEPS + 1;
 export const MAX_INPUTS = 3;
+export const CHAPTER_2_STEPS = 5;
+export const CLIENT_DONE_STEP = CHAPTER_2_STEPS + 1;
 
 export function freshCourse(): CourseState {
   return {
@@ -38,6 +45,9 @@ export function freshCourse(): CourseState {
     inputs: [{ name: "name", type: "string", example: "Asha" }],
     reply: "Hello, {{name}}! Welcome aboard.",
     ran: false,
+    clientName: "my-first-client",
+    clientStep: 1,
+    clientSent: [],
   };
 }
 
@@ -49,21 +59,49 @@ function restore(): CourseState {
   if (!saved || typeof saved !== "object" || !Array.isArray(saved.inputs)) return base;
   const merged = { ...base, ...saved };
   merged.step = Math.min(Math.max(Number(merged.step) || 1, 1), DONE_STEP);
+  merged.clientStep = Math.min(Math.max(Number(merged.clientStep) || 1, 1), CLIENT_DONE_STEP);
+  if (!Array.isArray(merged.clientSent)) merged.clientSent = [];
   return merged;
 }
 
 export const course = createStore<CourseState>(restore());
 course.subscribe(() => safeStorage.write(STORAGE_KEY, course.get()));
 
+const NOT_THE_SERVER = new Set(["step", "ran", "clientName", "clientStep", "clientSent"]);
+
 export function update(patch: Partial<CourseState>) {
   // Any change to the server means the last test run no longer proves it works.
-  const touchesServer = Object.keys(patch).some((key) => key !== "step" && key !== "ran");
+  const touchesServer = Object.keys(patch).some((key) => !NOT_THE_SERVER.has(key));
   course.set((prev) => ({ ...prev, ...(touchesServer ? { ran: false } : {}), ...patch }));
 }
 
 export function goTo(step: number) {
   update({ step: Math.min(Math.max(step, 1), DONE_STEP) });
   globalThis.scrollTo?.({ top: 0 });
+}
+
+export function goToClient(step: number) {
+  update({ clientStep: Math.min(Math.max(step, 1), CLIENT_DONE_STEP) });
+  globalThis.scrollTo?.({ top: 0 });
+}
+
+export function markSent(method: string) {
+  const sent = course.get().clientSent;
+  if (!sent.includes(method)) update({ clientSent: [...sent, method] });
+}
+
+/** Chapter 2 opens once the learner has a working server. */
+export function clientUnlocked(state: CourseState): boolean {
+  return state.step >= DONE_STEP;
+}
+
+/** What stops the learner from moving past a chapter 2 step. Null when all is well. */
+export function clientProblem(state: CourseState, step: number): string | null {
+  if (step === 1 && !state.clientName) return "Give your client a name first.";
+  if (step === 2 && !state.clientSent.includes("server/discover")) return "Send the message first.";
+  if (step === 3 && !state.clientSent.includes("tools/list")) return "Send the message first.";
+  if (step === 5 && !state.clientSent.includes("tools/call")) return "Send the message first.";
+  return null;
 }
 
 export function startOver() {
