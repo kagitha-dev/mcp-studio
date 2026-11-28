@@ -87,6 +87,17 @@ describe("code export", () => {
     expect(java).toContain('"" + text(request.arguments().get("name")).toUpperCase() + " said \\"hi\\" {x}\\nfor "');
   });
 
+  it("writes client projects that send the three messages from chapter 2", () => {
+    const python = Object.fromEntries(exportFiles(state, "python", "client").map((f) => [f.path, f.content]));
+    expect(Object.keys(python).sort()).toEqual(["README.md", "client.py", "requirements.txt"]);
+    expect(python["client.py"]).toContain('me = Implementation(name="my-first-client", version="0.1.0")');
+    expect(python["client.py"]).toContain('result = await client.call_tool("greet", {"name": "Asha"})');
+    const java = Object.fromEntries(exportFiles(state, "java", "client").map((f) => [f.path, f.content]));
+    expect(java["src/main/java/studio/Client.java"]).toContain('.arguments(Map.of("name", "Asha"))');
+    expect(java["pom.xml"]).toContain("<exec.mainClass>studio.Client</exec.mainClass>");
+    expect(java["pom.xml"]).not.toContain("jetty");
+  });
+
   it("refuses names that code already uses", () => {
     expect(problem({ ...state, toolName: "class" }, 2)).toMatch(/Pick a different name/);
     expect(problem({ ...state, inputs: [{ name: "from", type: "string", example: "" }] }, 3)).toMatch(/Pick a different name/);
@@ -102,10 +113,12 @@ describe("code export", () => {
   // CI sets EXPORT_OUT, then installs, builds and calls the generated projects for real.
   it.runIf(Boolean(process.env.EXPORT_OUT))("writes the sample projects to disk", () => {
     for (const language of ["python", "java"] as const) {
-      for (const file of exportFiles(state, language)) {
-        const target = join(process.env.EXPORT_OUT!, language, file.path);
-        mkdirSync(dirname(target), { recursive: true });
-        writeFileSync(target, file.content);
+      for (const kind of ["server", "client"] as const) {
+        for (const file of exportFiles(state, language, kind)) {
+          const target = join(process.env.EXPORT_OUT!, kind === "server" ? language : `${language}-client`, file.path);
+          mkdirSync(dirname(target), { recursive: true });
+          writeFileSync(target, file.content);
+        }
       }
     }
   });
@@ -152,6 +165,14 @@ describe("course chapter 2: the client", () => {
     expect(clientProblem(state, 2)).toMatch(/Send/);
     expect(clientProblem({ ...state, clientSent: ["server/discover"] }, 2)).toBeNull();
     expect(clientProblem(state, 4)).toBeNull();
+    expect(clientProblem(state, 6)).toMatch(/Send/);
+    expect(clientProblem({ ...state, clientSent: ["error"] }, 6)).toBeNull();
+  });
+
+  it("answers a call for a missing tool with an error, not a crash", async () => {
+    const exchange = await sendAsClient(state, "tools/call", { name: "fly_to_the_moon", arguments: {} }, runtime());
+    expect(exchange.kind).toBe("protocol-error");
+    expect((exchange.response.body as any).error.message).toBe("Unknown tool: fly_to_the_moon");
   });
 });
 

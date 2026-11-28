@@ -5,6 +5,7 @@ import { errorOf, resultOf, type Exchange } from "../runtime/runtime";
 import { CLIENT_VERSION, introduction, sampleRequest, sendAsClient, toolsSeen, type ToolSeen } from "./client";
 import { AppBubble, Arrow, Messenger, Shell, Toolbox } from "./Shell";
 import { CHAPTER_2_STEPS, CLIENT_DONE_STEP, clientProblem, clientUnlocked, course, goToClient, markSent, serverSlug, update, type CourseState } from "./state";
+import { TakeHome } from "./TakeHome";
 import { Progress, RealMessages, StepCard } from "./ui";
 
 export function Chapter2() {
@@ -41,6 +42,7 @@ export function Chapter2() {
       {state.clientStep === 3 && <ListStep state={state} />}
       {state.clientStep === 4 && <InsideStep state={state} />}
       {state.clientStep === 5 && <CallStep state={state} />}
+      {state.clientStep === 6 && <ErrorStep state={state} />}
     </Shell>
   );
 }
@@ -336,7 +338,7 @@ function CallStep({ state }: { state: CourseState }) {
           Now the real thing: ask your server to run <strong>{params.name}</strong>. Your client knows which inputs to fill in because the tools list told it.
         </>
       }
-      next="Finish chapter 2"
+      next="Next: when it goes wrong"
     >
       <form
         className="c-stack-s"
@@ -386,6 +388,65 @@ function CallStep({ state }: { state: CourseState }) {
   );
 }
 
+const WRONG_TOOL = "fly_to_the_moon";
+
+function ErrorStep({ state }: { state: CourseState }) {
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState<Sent | null>(null);
+  const send = async () => {
+    setBusy(true);
+    try {
+      const exchange = await sendAsClient(state, "tools/call", { name: WRONG_TOOL, arguments: {} });
+      const problem = errorOf(exchange)?.message ?? resultOf(exchange)?.content?.[0]?.text ?? "";
+      setSent({ exchange, problem });
+      if (exchange.kind !== "ok") markSent("error");
+    } catch (error) {
+      setSent({ problem: (error as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Step
+      state={state}
+      title="When something goes wrong"
+      lead={
+        <>
+          Not every request works. Ask <strong>{state.serverName}</strong> for a tool it doesn't have, and see what a server does.
+        </>
+      }
+      next="Finish chapter 2"
+    >
+      <Ask words={`Please run ${WRONG_TOOL}.`} method="tools/call" />
+      <button type="button" className="c-btn c-btn-run" disabled={busy} onClick={() => void send()}>
+        {busy ? "Sending…" : "Send it"}
+      </button>
+      <div aria-live="polite" className="c-stack-s">
+        {sent && !sent.exchange && (
+          <p className="c-nudge" role="alert">
+            {sent.problem}
+          </p>
+        )}
+        {sent?.exchange && (
+          <>
+            <div className="c-answer">
+              <Toolbox size={44} />
+              <div className="c-stack-xs">
+                <span className="c-hint">{state.serverName} answered with an error:</span>
+                <div className="c-bubble c-bubble-error">{sent.problem}</div>
+              </div>
+            </div>
+            <p className="c-note">
+              <strong>Worth remembering:</strong> the server didn't crash or go silent. It sent back an <strong>error</strong>: a response that says what went wrong, with the same id as the request. Your client can read it and try something else.
+            </p>
+            <RealMessages exchange={sent.exchange} note={'Look for "error" where "result" used to be. It carries a code and a message.'} />
+          </>
+        )}
+      </div>
+    </Step>
+  );
+}
+
 function Done({ state }: { state: CourseState }) {
   return (
     <section className="c-card" aria-labelledby="done-title">
@@ -412,12 +473,17 @@ function Done({ state }: { state: CourseState }) {
           <dd>The server's answer, matched to the request by its id.</dd>
         </div>
         <div>
+          <dt>Error</dt>
+          <dd>A response that says what went wrong, sent in place of a result.</dd>
+        </div>
+        <div>
           <dt>Messages</dt>
           <dd>
             <code className="c-tag">server/discover</code> who are you? <code className="c-tag">tools/list</code> what can you do? <code className="c-tag">tools/call</code> please do it.
           </dd>
         </div>
       </dl>
+      <TakeHome state={state} kind="client" />
       <div className="c-next">
         <strong>Next: build a host</strong>
         <span>Your client can carry messages, but something has to decide what to ask and when. That is the host: the AI app, with a model inside.</span>

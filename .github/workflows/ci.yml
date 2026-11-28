@@ -20,7 +20,7 @@ jobs:
       - run: npm run build
 
   generated-code:
-    # Builds and calls the Python and Java projects the studio exports,
+    # Builds and runs the Python and Java servers and clients the studio exports,
     # against the exact SDK versions they pin.
     runs-on: ubuntu-latest
     steps:
@@ -41,6 +41,8 @@ jobs:
           pip install -r requirements.txt
           python server.py &
           "$GITHUB_WORKSPACE/scripts/smoke-generated.sh"
+          python ../python-client/client.py | tee client.log
+          grep -q "Reply: Hello, Asha! Welcome aboard." client.log
           kill %1
       - uses: actions/setup-java@v4
         with:
@@ -52,4 +54,6 @@ jobs:
         run: |
           mvn -B -ntp -f "$RUNNER_TEMP/export/java/pom.xml" exec:java &
           "$GITHUB_WORKSPACE/scripts/smoke-generated.sh"
+          mvn -B -ntp -f "$RUNNER_TEMP/export/java-client/pom.xml" compile exec:java | tee client.log
+          grep -q "Hello, Asha! Welcome aboard." client.log
           kill %1

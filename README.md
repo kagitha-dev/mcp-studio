@@ -1,28 +1,38 @@
 # MCP Studio
 
-**Learn MCP by building one.** A free, open-source studio where a developer with no MCP background builds a working [Model Context Protocol](https://modelcontextprotocol.io) server in the browser, and understands the protocol by the time it runs.
+**Learn MCP by building it.** A free, open-source course where someone with no MCP background builds each piece of the [Model Context Protocol](https://modelcontextprotocol.io) in the browser: a server, then a client, then a host. One small step per screen, no setup.
 
-MCP Studio teaches the current spec, **2026-07-28**: stateless requests with per-request `_meta`, `server/discover`, `Mcp-Method` / `Mcp-Name` headers, `resultType`, and cache hints. There is no `initialize` handshake and no session.
+Live at **[mcp.kagitha.com](https://mcp.kagitha.com/)**. A [kagitha.com](https://kagitha.com) project.
 
-A [kagitha.com](https://kagitha.com) lab.
+MCP Studio teaches the current spec, **2026-07-28**: stateless requests with per-request `_meta`, `server/discover`, `Mcp-Method` / `Mcp-Name` headers and `resultType`. There is no `initialize` handshake and no session.
 
-## Status
+## The course
 
-| Phase | Scope | State |
-| --- | --- | --- |
-| 1 | Project file format and interpreter (`packages/core`) | ✅ Done |
-| 2 | Studio web app (`apps/web`): landing, stage, journey steps 1-4, tester, inspector | ✅ Done |
-| 3 | Palette: Hello world, Database (SQLite WASM), File server, GitHub, with walkthroughs | ✅ Done |
-| 4 | "Go live" endpoint on Vercel, with limits | Next |
-| 5 | Export to Python and Java, local runner | Planned |
-| 6 | GitHub sign-in, publish, gallery | Planned |
-| 7 | Spring Boot export | Planned |
+| Chapter | What the learner does |
+| --- | --- |
+| 1. Build a server | Names a server, adds a tool, its inputs and its reply, then runs it. Downloads it as Python or Java. |
+| 2. Build a client | Sends `server/discover`, `tools/list` and `tools/call` to their own server, learns to read a message, and sees an error. Downloads the client as Python or Java. |
+| 3. Build a host | Connects the server, plays the model (choose a tool, fill its inputs, write the reply), then watches the whole trip. |
+
+Every message in the course is a real 2026-07-28 request to a real server running in a Web Worker in the tab. There is no AI model and no backend, so it costs nothing to run.
+
+The downloads use the official SDKs (Python `mcp`, Java `io.modelcontextprotocol.sdk:mcp`). CI generates the projects, installs the pinned SDK versions, starts the servers and runs the clients against them.
+
+## Run it locally
+
+```
+npm install
+npm run dev -w @mcp-studio/web
+```
+
+Then open http://localhost:5173/. `npm test` and `npm run typecheck` run the checks.
 
 ## Repository layout
 
 ```
 apps/
-  web/        The studio: React + Vite, the learner's server runs in a Web Worker
+  web/        The course: React + Vite, the learner's server runs in a Web Worker
+              src/course/ is the course; the first studio UI is still at #/studio, unlinked
 packages/
   core/       Project file schema + 2026-07-28 interpreter, shared by browser and hosted runtime
 docs/

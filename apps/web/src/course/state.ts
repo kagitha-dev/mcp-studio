@@ -13,7 +13,11 @@ export interface CourseInput {
   example: string;
 }
 
+/** Bumped when the shape of saved progress changes. */
+const SAVE_VERSION = 2;
+
 export interface CourseState {
+  v: number;
   /** 1-5 are the steps of chapter 1; 6 is the "chapter done" screen. */
   step: number;
   serverName: string;
@@ -46,13 +50,14 @@ export interface CourseState {
 export const CHAPTER_1_STEPS = 5;
 export const DONE_STEP = CHAPTER_1_STEPS + 1;
 export const MAX_INPUTS = 3;
-export const CHAPTER_2_STEPS = 5;
+export const CHAPTER_2_STEPS = 6;
 export const CLIENT_DONE_STEP = CHAPTER_2_STEPS + 1;
 export const CHAPTER_3_STEPS = 7;
 export const HOST_DONE_STEP = CHAPTER_3_STEPS + 1;
 
 export function freshCourse(): CourseState {
   return {
+    v: SAVE_VERSION,
     step: 1,
     serverName: "my-first-server",
     toolName: "greet",
@@ -80,7 +85,9 @@ function restore(): CourseState {
   const saved = safeStorage.read<Partial<CourseState>>(STORAGE_KEY);
   const base = freshCourse();
   if (!saved || typeof saved !== "object" || !Array.isArray(saved.inputs)) return base;
-  const merged = { ...base, ...saved };
+  const merged = { ...base, ...saved, v: SAVE_VERSION };
+  // Version 1 had five steps in chapter 2. Someone who finished it then has still finished it.
+  if ((saved.v ?? 1) < 2 && Number(saved.clientStep) >= 6) merged.clientStep = CLIENT_DONE_STEP;
   merged.step = Math.min(Math.max(Number(merged.step) || 1, 1), DONE_STEP);
   merged.clientStep = Math.min(Math.max(Number(merged.clientStep) || 1, 1), CLIENT_DONE_STEP);
   if (!Array.isArray(merged.clientSent)) merged.clientSent = [];
@@ -92,7 +99,7 @@ function restore(): CourseState {
 export const course = createStore<CourseState>(restore());
 course.subscribe(() => safeStorage.write(STORAGE_KEY, course.get()));
 
-const NOT_THE_SERVER = new Set(["step", "ran", "clientName", "clientStep", "clientSent", "hostName", "hostStep", "hostConnected", "ask", "hostChose", "hostArgs", "hostResult", "hostAnswer"]);
+const NOT_THE_SERVER = new Set(["v", "step", "ran", "clientName", "clientStep", "clientSent", "hostName", "hostStep", "hostConnected", "ask", "hostChose", "hostArgs", "hostResult", "hostAnswer"]);
 
 export function update(patch: Partial<CourseState>) {
   // Any change to the server means the last test run no longer proves it works.
@@ -126,6 +133,7 @@ export function clientProblem(state: CourseState, step: number): string | null {
   if (step === 2 && !state.clientSent.includes("server/discover")) return "Send the message first.";
   if (step === 3 && !state.clientSent.includes("tools/list")) return "Send the message first.";
   if (step === 5 && !state.clientSent.includes("tools/call")) return "Send the message first.";
+  if (step === 6 && !state.clientSent.includes("error")) return "Send the message first.";
   return null;
 }
 

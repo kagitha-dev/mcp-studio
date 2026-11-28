@@ -115,6 +115,7 @@ select.c-input { appearance: auto; }
 .c-picture-3 .c-arrow { width: 40px; flex: none; }
 .c-ask { display: flex; align-items: flex-start; gap: 14px; }
 .c-ask svg { flex: none; }
+.c-bubble-error { background: #ffe9e6; color: #7a1b20; }
 .c-bubble-out { background: #ffe3da; border-radius: 20px 6px 20px 20px; }
 .c-tag { font: 600 14px "JetBrains Mono", ui-monospace, Menlo, monospace; background: var(--c-soft); color: var(--c-text); border-radius: 8px; padding: 2px 8px; white-space: nowrap; }
 .c-toolcard { display: flex; flex-direction: column; gap: 4px; background: #fff; border-radius: 14px; padding: 12px 14px; font-size: 16px; font-weight: 600; line-height: 1.45; }
