@@ -1,0 +1,49 @@
+# Project file format (v1)
+
+Everything a learner builds is saved as one JSON document. The browser runtime, the hosted "Go live" endpoint, the code generators and the local runner all read it. The schema lives in [`packages/core/src/project.ts`](../packages/core/src/project.ts); a complete example is [`packages/core/examples/hello-world.json`](../packages/core/examples/hello-world.json).
+
+## Top level
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `formatVersion` | `1` | Required |
+| `server` | object | `name` (header-safe: letters, digits, `_ - .`), `version` (default `0.1.0`), `title`, `description`, `instructions` (returned by `server/discover`) |
+| `tools` | array | See below. Order is preserved in `tools/list` (deterministic, as the spec recommends) |
+| `resources` | array | Static text resources: `uri`, `name`, `title`, `description`, `mimeType` (default `text/plain`), `text` |
+| `prompts` | array | `name`, `description`, `arguments[]` (`name`, `required`), `messages[]` (`role`, `text` template) |
+| `cache` | object | `ttlMs` (default 60000) and `scope` (`public` / `private`), sent as `ttlMs` / `cacheScope` |
+
+## Tools
+
+The four parts a learner fills in:
+
+1. **`name`** – what the model calls.
+2. **`description`** – what the model reads to decide. Required.
+3. **`inputs`** – `{ name, type, description, required, choices, default, minimum, maximum }`. `type` is `string`, `number`, `integer`, `boolean` or `choice` (becomes a string `enum`). Inputs become the tool's `inputSchema` with `additionalProperties: false`.
+4. **`action`** – what happens when called (below).
+
+Optional: `title`, `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`; sensible defaults are derived from the action), `outputSchema` (turns on `structuredContent` and validates it), and `errorCases`.
+
+### Actions
+
+| `type` | Fields | Runs where |
+| --- | --- | --- |
+| `template` | `text`, `structured?` | Everywhere |
+| `http` | `method`, `url`, `headers?`, `body?`, `text?`, `structured?` | Browser; hosted only for allowlisted hosts |
+| `sql` | `query` with `?` placeholders, `params` (input names, in order), `allowWrites` (default false) | Browser (SQLite WASM), local runner |
+| `file` | `operation` (`read` / `list` / `search`), `path`, `query?` | Browser (virtual or granted folder), local runner |
+| `script` | `code` (function body receiving `input`) | Browser sandbox, local runner |
+
+### Templates
+
+`{{ path | filter }}`. Inputs are available by name (`{{city}}`) and as `{{input.city}}`; HTTP actions also get `{{response...}}` and `{{status}}`. Filters: `url`, `json`, `upper`, `lower`, `trim`. In `structured` and HTTP `body`, a string that is exactly one token keeps the value's type (`"{{response.tempC}}"` stays a number).
+
+There is no code execution in templates.
+
+### Error cases
+
+```json
+{ "when": { "input": "city", "op": "matches", "value": "^\\s*$" }, "message": "Which city?" }
+```
+
+`op` is `missing`, `equals` or `matches` (regular expression). A match returns a tool-level error (`isError: true`), which the model reads; protocol-level errors are reserved for malformed requests, unknown tools and the like.

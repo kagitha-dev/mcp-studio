@@ -1,0 +1,17 @@
+{
+  "name": "mcp-studio",
+  "private": true,
+  "description": "Learn MCP by building one. A free, open-source studio for building Model Context Protocol servers in the browser.",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

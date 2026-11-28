@@ -1,0 +1,54 @@
+{
+  "formatVersion": 1,
+  "server": {
+    "name": "hello-world",
+    "version": "0.1.0",
+    "title": "Hello world",
+    "description": "The smallest possible MCP server: one tool that greets someone.",
+    "instructions": "Use the greet tool when the user asks to be greeted."
+  },
+  "tools": [
+    {
+      "name": "greet",
+      "title": "Greet someone",
+      "description": "Greets a person by name. Use when the user asks to say hello to someone.",
+      "inputs": [
+        { "name": "name", "type": "string", "description": "Who to greet", "required": true },
+        { "name": "style", "type": "choice", "choices": ["friendly", "formal"], "default": "friendly", "description": "Tone of the greeting" }
+      ],
+      "errorCases": [
+        { "when": { "input": "name", "op": "matches", "value": "^\\s*$" }, "message": "Tell me who to greet: the name was blank." }
+      ],
+      "action": {
+        "type": "template",
+        "text": "Hello, {{name}}! ({{style}})",
+        "structured": { "greeting": "Hello, {{name}}!", "style": "{{style}}" }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "greeting": { "type": "string" },
+          "style": { "type": "string" }
+        },
+        "required": ["greeting"]
+      }
+    }
+  ],
+  "resources": [
+    {
+      "uri": "studio://hello-world/readme",
+      "name": "readme",
+      "title": "About this server",
+      "mimeType": "text/markdown",
+      "text": "# Hello world\n\nOne tool, `greet`, that says hello."
+    }
+  ],
+  "prompts": [
+    {
+      "name": "welcome",
+      "description": "Ask the model to welcome a new teammate.",
+      "arguments": [{ "name": "teammate", "required": true }],
+      "messages": [{ "role": "user", "text": "Write a short welcome note for {{teammate}}." }]
+    }
+  ]
+}
