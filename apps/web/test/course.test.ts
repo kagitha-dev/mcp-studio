@@ -110,3 +110,47 @@ describe("code export", () => {
     }
   });
 });
+
+import { introduction, sampleRequest, sendAsClient, toolsSeen } from "../src/course/client";
+import { clientProblem, clientUnlocked, DONE_STEP } from "../src/course/state";
+
+describe("course chapter 2: the client", () => {
+  const state = { ...freshCourse(), step: DONE_STEP, clientName: "asha-client" };
+  const runtime = () => new Runtime(state.serverName, inProcess());
+
+  it("opens only after chapter 1 is done", () => {
+    expect(clientUnlocked(freshCourse())).toBe(false);
+    expect(clientUnlocked(state)).toBe(true);
+  });
+
+  it("signs every message with the learner's client name", async () => {
+    const exchange = await sendAsClient(state, "server/discover", {}, runtime());
+    expect(exchange.kind).toBe("ok");
+    expect((exchange.request.body as any).params._meta["io.modelcontextprotocol/clientInfo"]).toEqual({ name: "asha-client", version: "0.1.0" });
+    expect(introduction(exchange)).toBe("I'm my-first-server, version 0.1.0. I speak MCP 2026-07-28. I offer: tools.");
+  });
+
+  it("learns the tool and its inputs from tools/list alone", async () => {
+    const exchange = await sendAsClient(state, "tools/list", {}, runtime());
+    expect(toolsSeen(resultOf(exchange))).toEqual([
+      { name: "greet", description: state.toolDescription, inputs: [{ name: "name", type: "text", hint: "For example: Asha", required: true }] },
+    ]);
+  });
+
+  it("calls the tool", async () => {
+    const exchange = await sendAsClient(state, "tools/call", { name: "greet", arguments: { name: "Ravi" } }, runtime());
+    expect(resultOf(exchange)?.content[0].text).toBe("Hello, Ravi! Welcome aboard.");
+  });
+
+  it("shows the same request it sends", () => {
+    const request = sampleRequest(state, "tools/list");
+    expect(request.method).toBe("tools/list");
+    expect((request.params as any)._meta["io.modelcontextprotocol/protocolVersion"]).toBe("2026-07-28");
+  });
+
+  it("asks the learner to send each message before moving on", () => {
+    expect(clientProblem(state, 2)).toMatch(/Send/);
+    expect(clientProblem({ ...state, clientSent: ["server/discover"] }, 2)).toBeNull();
+    expect(clientProblem(state, 4)).toBeNull();
+  });
+});

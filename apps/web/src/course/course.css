@@ -33,6 +33,10 @@ body:has(.course) { background: #f4f6ff; }
 .course a.c-wordmark:hover { color: var(--c-primary); }
 .course a.c-product { font-size: 14px; font-weight: 700; color: var(--c-primary); background: var(--c-soft); border-radius: 999px; padding: 6px 12px; text-decoration: none; }
 .c-chapters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 15px; font-weight: 700; }
+.c-chapters li { display: flex; }
+.course a.c-chapter { text-decoration: none; color: var(--c-text-2); }
+.course a.c-chapter:hover { background: var(--c-soft); }
+.course a.c-chapter.current, .course a.c-chapter.current:hover { background: var(--c-primary); color: #fff; }
 .c-chapter { display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 6px; border-radius: 999px; background: var(--c-card); color: var(--c-muted); }
 .c-chapter-n { width: 26px; height: 26px; border-radius: 999px; background: var(--c-soft); display: flex; align-items: center; justify-content: center; font-size: 14px; }
 .c-chapter.current { background: var(--c-primary); color: #fff; }
@@ -99,6 +103,28 @@ select.c-input { appearance: auto; }
 .c-details[open] { padding-bottom: 18px; }
 .c-code-label { display: block; margin: 14px 0 6px; font-size: 14px; font-weight: 800; }
 .c-code { margin: 0; background: var(--c-text); color: #e8eaff; border-radius: 14px; padding: 14px 16px; font: 13px/1.55 "JetBrains Mono", ui-monospace, Menlo, monospace; overflow-x: auto; }
+
+/* Chapter 2: messages */
+.c-picture-3 { gap: 8px; padding: 24px 12px; }
+.c-picture-3 .c-picture-side { flex: 1 1 120px; overflow-wrap: anywhere; }
+.c-picture-3 .c-arrow { width: 40px; flex: none; }
+.c-ask { display: flex; align-items: flex-start; gap: 14px; }
+.c-ask svg { flex: none; }
+.c-bubble-out { background: #ffe3da; border-radius: 20px 6px 20px 20px; }
+.c-tag { font: 600 14px "JetBrains Mono", ui-monospace, Menlo, monospace; background: var(--c-soft); color: var(--c-text); border-radius: 8px; padding: 2px 8px; white-space: nowrap; }
+.c-toolcard { display: flex; flex-direction: column; gap: 4px; background: #fff; border-radius: 14px; padding: 12px 14px; font-size: 16px; font-weight: 600; line-height: 1.45; }
+.c-toolcard-name { font: 700 16px "JetBrains Mono", ui-monospace, Menlo, monospace; }
+.c-note { margin: 0; background: #fff7dc; border-radius: 16px; padding: 14px 18px; font-size: 17px; line-height: 1.5; color: #3d3a2a; }
+.c-message { background: var(--c-text); border-radius: 16px; padding: 12px 0; overflow-x: auto; display: flex; flex-direction: column; align-items: flex-start; font: 14px/1.5 "JetBrains Mono", ui-monospace, Menlo, monospace; }
+.c-part-plain { color: #a9aedb; padding: 2px 12px; white-space: pre; }
+.course .c-part { min-height: 36px; margin: 2px 0; padding: 4px 12px; border: 0; border-radius: 0 10px 10px 0; background: #2a2d55; color: #e8eaff; font: inherit; text-align: left; white-space: pre; cursor: pointer; }
+.course .c-part:hover { background: #3a3e75; }
+.course .c-part.on { background: var(--c-sun); color: var(--c-text); font-weight: 700; }
+.course .c-part:focus-visible { outline-color: #fff; outline-offset: -3px; }
+.c-explain { margin: 0; font-size: 18px; line-height: 1.5; color: var(--c-text); }
+.c-code-label-inline { margin: 0; color: var(--c-primary); }
+.c-code-small { font-size: 13px; padding: 10px 14px; border-radius: 12px; }
+.c-plan-item a { font-size: 15px; font-weight: 700; }
 
 /* Chapter done */
 .c-recap { margin: 0; display: flex; flex-direction: column; gap: 10px; }
