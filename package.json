@@ -4,7 +4,8 @@
   "description": "Learn MCP by building one. A free, open-source studio for building Model Context Protocol servers in the browser.",
   "license": "MIT",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
