@@ -28,6 +28,19 @@ export interface CourseState {
   clientStep: number;
   /** The kinds of message the learner's client has sent so far. */
   clientSent: string[];
+  /** Chapter 3. Steps 1-7, then 8 is its "chapter done" screen. */
+  hostName: string;
+  hostStep: number;
+  hostConnected: boolean;
+  /** Something a person might type that the learner's tool can help with. */
+  ask: string;
+  /** True once the learner, playing the model, has made both choices correctly. */
+  hostChose: boolean;
+  /** The inputs the learner filled in as the model, and what the server sent back. */
+  hostArgs: Record<string, string>;
+  hostResult: string;
+  /** The reply to the person, written by the learner as the model. */
+  hostAnswer: string;
 }
 
 export const CHAPTER_1_STEPS = 5;
@@ -35,6 +48,8 @@ export const DONE_STEP = CHAPTER_1_STEPS + 1;
 export const MAX_INPUTS = 3;
 export const CHAPTER_2_STEPS = 5;
 export const CLIENT_DONE_STEP = CHAPTER_2_STEPS + 1;
+export const CHAPTER_3_STEPS = 7;
+export const HOST_DONE_STEP = CHAPTER_3_STEPS + 1;
 
 export function freshCourse(): CourseState {
   return {
@@ -48,6 +63,14 @@ export function freshCourse(): CourseState {
     clientName: "my-first-client",
     clientStep: 1,
     clientSent: [],
+    hostName: "my-first-app",
+    hostStep: 1,
+    hostConnected: false,
+    ask: "Please say hello to Ravi.",
+    hostChose: false,
+    hostArgs: {},
+    hostResult: "",
+    hostAnswer: "",
   };
 }
 
@@ -61,13 +84,15 @@ function restore(): CourseState {
   merged.step = Math.min(Math.max(Number(merged.step) || 1, 1), DONE_STEP);
   merged.clientStep = Math.min(Math.max(Number(merged.clientStep) || 1, 1), CLIENT_DONE_STEP);
   if (!Array.isArray(merged.clientSent)) merged.clientSent = [];
+  merged.hostStep = Math.min(Math.max(Number(merged.hostStep) || 1, 1), HOST_DONE_STEP);
+  if (!merged.hostArgs || typeof merged.hostArgs !== "object") merged.hostArgs = {};
   return merged;
 }
 
 export const course = createStore<CourseState>(restore());
 course.subscribe(() => safeStorage.write(STORAGE_KEY, course.get()));
 
-const NOT_THE_SERVER = new Set(["step", "ran", "clientName", "clientStep", "clientSent"]);
+const NOT_THE_SERVER = new Set(["step", "ran", "clientName", "clientStep", "clientSent", "hostName", "hostStep", "hostConnected", "ask", "hostChose", "hostArgs", "hostResult", "hostAnswer"]);
 
 export function update(patch: Partial<CourseState>) {
   // Any change to the server means the last test run no longer proves it works.
@@ -101,6 +126,27 @@ export function clientProblem(state: CourseState, step: number): string | null {
   if (step === 2 && !state.clientSent.includes("server/discover")) return "Send the message first.";
   if (step === 3 && !state.clientSent.includes("tools/list")) return "Send the message first.";
   if (step === 5 && !state.clientSent.includes("tools/call")) return "Send the message first.";
+  return null;
+}
+
+export function goToHost(step: number) {
+  update({ hostStep: Math.min(Math.max(step, 1), HOST_DONE_STEP) });
+  globalThis.scrollTo?.({ top: 0 });
+}
+
+/** Chapter 3 opens once the learner has a client. */
+export function hostUnlocked(state: CourseState): boolean {
+  return clientUnlocked(state) && state.clientStep >= CLIENT_DONE_STEP;
+}
+
+/** What stops the learner from moving past a chapter 3 step. Null when all is well. */
+export function hostProblem(state: CourseState, step: number): string | null {
+  if (step === 1 && !state.hostName.trim()) return "Give your AI app a name first.";
+  if (step === 2 && !state.hostConnected) return "Connect your server first.";
+  if (step === 3 && state.ask.trim().length < 3) return "Write something a person might ask.";
+  if (step === 4 && !state.hostChose) return "Make both choices first.";
+  if (step === 5 && !state.hostResult) return "Send the message first.";
+  if (step === 6 && !state.hostAnswer.trim()) return "Write a reply for the person.";
   return null;
 }
 

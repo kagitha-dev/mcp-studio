@@ -154,3 +154,27 @@ describe("course chapter 2: the client", () => {
     expect(clientProblem(state, 4)).toBeNull();
   });
 });
+
+import { CLIENT_DONE_STEP, hostProblem, hostUnlocked } from "../src/course/state";
+
+describe("course chapter 3: the host", () => {
+  const ready = { ...freshCourse(), step: DONE_STEP, clientStep: CLIENT_DONE_STEP };
+
+  it("opens only after chapters 1 and 2 are done", () => {
+    expect(hostUnlocked(freshCourse())).toBe(false);
+    expect(hostUnlocked({ ...freshCourse(), step: DONE_STEP })).toBe(false);
+    expect(hostUnlocked(ready)).toBe(true);
+  });
+
+  it("walks the learner through each job of the host in order", () => {
+    expect(hostProblem(ready, 1)).toBeNull();
+    expect(hostProblem(ready, 2)).toMatch(/Connect/);
+    expect(hostProblem({ ...ready, hostConnected: true }, 2)).toBeNull();
+    expect(hostProblem({ ...ready, ask: "" }, 3)).toMatch(/person/);
+    expect(hostProblem(ready, 4)).toMatch(/choices/);
+    expect(hostProblem(ready, 5)).toMatch(/Send/);
+    expect(hostProblem({ ...ready, hostResult: "Hello, Ravi!" }, 6)).toMatch(/reply/);
+    expect(hostProblem({ ...ready, hostResult: "Hello, Ravi!", hostAnswer: "Hello, Ravi!" }, 6)).toBeNull();
+    expect(hostProblem(ready, 7)).toBeNull();
+  });
+});

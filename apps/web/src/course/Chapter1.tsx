@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
-import { Progress, RealMessages, StepCard } from "./ui";
+import { Progress, RealMessages, StartOver, StepCard } from "./ui";
 import { useStore } from "../lib/store";
 import { learner } from "../runtime/instances";
 import { errorOf, resultOf, type Exchange } from "../runtime/runtime";
@@ -396,9 +396,7 @@ function Done({ state }: { state: CourseState }) {
         <button type="button" className="c-btn c-btn-quiet c-btn-outline" onClick={() => goTo(1)}>
           Change my server
         </button>
-        <button type="button" className="c-btn c-btn-quiet" onClick={startOver}>
-          Start over
-        </button>
+        <StartOver label="Start over" onDone={startOver} />
       </div>
     </section>
   );

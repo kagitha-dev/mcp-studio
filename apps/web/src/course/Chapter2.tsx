@@ -182,7 +182,7 @@ function HelloStep({ state }: { state: CourseState }) {
   );
 }
 
-function Answer({ from, children }: { from: string; children: ReactNode }) {
+export function Answer({ from, children }: { from: string; children: ReactNode }) {
   return (
     <div className="c-answer">
       <Toolbox size={44} />
@@ -194,7 +194,7 @@ function Answer({ from, children }: { from: string; children: ReactNode }) {
   );
 }
 
-function ToolCard({ tool }: { tool: ToolSeen }) {
+export function ToolCard({ tool }: { tool: ToolSeen }) {
   return (
     <div className="c-toolcard">
       <strong className="c-toolcard-name">{tool.name}</strong>
@@ -420,15 +420,15 @@ function Done({ state }: { state: CourseState }) {
       </dl>
       <div className="c-next">
         <strong>Next: build a host</strong>
-        <span>Your client can carry messages, but something has to decide what to ask and when. That is the host: the AI app, with a model inside. Coming soon.</span>
+        <span>Your client can carry messages, but something has to decide what to ask and when. That is the host: the AI app, with a model inside.</span>
       </div>
       <div className="c-nav">
+        <a className="c-btn c-btn-primary" href="#/host">
+          Start chapter 3
+        </a>
         <button type="button" className="c-btn c-btn-quiet c-btn-outline" onClick={() => goToClient(1)}>
           Go through it again
         </button>
-        <a className="c-btn c-btn-quiet" href="#/learn">
-          Back to my server
-        </a>
       </div>
     </section>
   );

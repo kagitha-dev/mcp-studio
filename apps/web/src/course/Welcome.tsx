@@ -1,26 +1,30 @@
 import { useStore } from "../lib/store";
 import { AppBubble, Messenger, Shell, Toolbox } from "./Shell";
-import { CLIENT_DONE_STEP, course, DONE_STEP } from "./state";
+import { CLIENT_DONE_STEP, course, DONE_STEP, HOST_DONE_STEP } from "./state";
 
 export function Welcome() {
   const step = useStore(course, (s) => s.step);
   const clientStep = useStore(course, (s) => s.clientStep);
   const started = step > 1;
   const finished = step >= DONE_STEP;
-  const clientFinished = clientStep >= CLIENT_DONE_STEP;
+  const hostStep = useStore(course, (s) => s.hostStep);
+  const clientFinished = finished && clientStep >= CLIENT_DONE_STEP;
+  const hostFinished = clientFinished && hostStep >= HOST_DONE_STEP;
   const go = !finished
     ? { href: "#/learn", label: started ? "Carry on where I left off" : "Start chapter 1" }
     : !clientFinished
       ? { href: "#/client", label: clientStep > 1 ? "Carry on with chapter 2" : "Start chapter 2" }
-      : { href: "#/client", label: "See what I built" };
+      : !hostFinished
+        ? { href: "#/host", label: hostStep > 1 ? "Carry on with chapter 3" : "Start chapter 3" }
+        : { href: "#/host", label: "See what I built" };
 
   return (
     <Shell chapter={null}>
       <div className="c-welcome">
         <div className="c-welcome-art" aria-hidden="true">
-          <AppBubble size={84} />
-          <Messenger size={84} />
           <Toolbox size={84} />
+          <Messenger size={84} />
+          <AppBubble size={84} />
         </div>
         <h1 className="c-title c-title-xl">Learn MCP by building it</h1>
         <p className="c-lead">
@@ -49,13 +53,13 @@ export function Welcome() {
             </div>
             {clientFinished ? <a href="#/client">Done · open</a> : finished ? null : <em>After chapter 1</em>}
           </li>
-          <li className="c-plan-item later">
+          <li className={clientFinished ? "c-plan-item" : "c-plan-item later"}>
             <span className="c-plan-n">3</span>
             <div>
               <strong>Build a host</strong>
               <span>The AI app that puts it all to work.</span>
             </div>
-            <em>Coming soon</em>
+            {hostFinished ? <a href="#/host">Done · open</a> : clientFinished ? null : <em>After chapter 2</em>}
           </li>
         </ol>
       </div>
