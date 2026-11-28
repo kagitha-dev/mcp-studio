@@ -55,5 +55,5 @@ jobs:
           mvn -B -ntp -f "$RUNNER_TEMP/export/java/pom.xml" exec:java &
           "$GITHUB_WORKSPACE/scripts/smoke-generated.sh"
           mvn -B -ntp -f "$RUNNER_TEMP/export/java-client/pom.xml" compile exec:java | tee client.log
-          grep -q "Hello, Asha! Welcome aboard." client.log
+          grep -q "Reply: Hello, Asha! Welcome aboard." client.log
           kill %1
