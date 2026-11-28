@@ -83,20 +83,29 @@ export function identifier(text: string): string {
   return text
     .replace(/[\s-]+/g, "_")
     .replace(/[^A-Za-z0-9_]/g, "")
-    .replace(/^[0-9]+/, "")
+    .replace(/^[0-9_]+/, "")
     .slice(0, 40);
 }
+
+/** Words that mean something in Python or Java, so they can't name a tool or an input in exported code. */
+const RESERVED = new Set(
+  "False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield match case mcp abstract boolean byte catch char const default do double enum extends final float goto implements instanceof int interface long native new package private protected public short static strictfp super switch synchronized this throw throws transient void volatile var record true false null".split(" "),
+);
+const reserved = (name: string) => (RESERVED.has(name) ? `"${name}" is a word that code already uses. Pick a different name.` : null);
 
 /** What stops the learner from moving past a step, in plain words. Null when all is well. */
 export function problem(state: CourseState, step: number): string | null {
   if (step === 1 && !state.serverName) return "Give your server a name first.";
   if (step === 2) {
     if (!state.toolName) return "Give the tool a name first.";
+    if (reserved(state.toolName)) return reserved(state.toolName);
     if (state.toolDescription.trim().length < 10) return "Describe what the tool does in a few words.";
   }
   if (step === 3) {
     if (state.inputs.some((input) => !input.name)) return "Every input needs a name.";
     const names = state.inputs.map((input) => input.name);
+    const taken = names.map(reserved).find(Boolean);
+    if (taken) return taken;
     if (new Set(names).size !== names.length) return "Two inputs have the same name.";
   }
   if (step === 4) {

@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { useStore } from "../lib/store";
 import { learner } from "../runtime/instances";
 import { errorOf, resultOf, type Exchange } from "../runtime/runtime";
+import { downloadZip, exportFiles, LANGUAGES, type Language } from "./exportCode";
 import { AppBubble, Arrow, Shell, Toolbox } from "./Shell";
 import {
   buildProject,
@@ -351,6 +352,52 @@ function RunStep({ state }: { state: CourseState }) {
   );
 }
 
+function TakeHome({ state }: { state: CourseState }) {
+  const [language, setLanguage] = useState<Language>("python");
+  const [failed, setFailed] = useState(false);
+  const choice = LANGUAGES.find((item) => item.id === language)!;
+  const files = exportFiles(state, language);
+  const main = files.find((file) => file.path === choice.mainFile);
+  const download = () => {
+    setFailed(false);
+    downloadZip(state, language).catch(() => setFailed(true));
+  };
+  return (
+    <div className="c-takehome">
+      <div className="c-stack-xs">
+        <h2 className="c-subtitle">Take your server with you</h2>
+        <p className="c-hint">The same server as real code you can run on your computer. Pick a language.</p>
+      </div>
+      <div className="c-segment" role="group" aria-label="Language">
+        {LANGUAGES.map((item) => (
+          <button key={item.id} type="button" className={item.id === language ? "c-segment-btn on" : "c-segment-btn"} aria-pressed={item.id === language} onClick={() => setLanguage(item.id)}>
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <details className="c-details">
+        <summary>Peek at the code</summary>
+        <p className="c-hint">Look for your server name, your tool, its inputs and its reply. They are all in here.</p>
+        <span className="c-code-label">{choice.mainFile}</span>
+        <pre className="c-code">{main?.content}</pre>
+      </details>
+      <div className="c-nav">
+        <button type="button" className="c-btn c-btn-run" onClick={download}>
+          Download {choice.label} zip
+        </button>
+        <span className="c-hint">
+          {files.length} files, with steps to run it. Needs {choice.needs}.
+        </span>
+      </div>
+      {failed && (
+        <p className="c-nudge" role="alert">
+          The download didn't start. Try again, or open "Peek at the code" and copy it.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Done({ state }: { state: CourseState }) {
   return (
     <section className="c-card" aria-labelledby="done-title">
@@ -383,12 +430,13 @@ function Done({ state }: { state: CourseState }) {
           <dd>The reply your tool sends back.</dd>
         </div>
       </dl>
+      <TakeHome state={state} />
       <div className="c-next">
         <strong>Next: build a client</strong>
         <span>Just now, this page talked to your server for you. In chapter 2 you build the piece that does the talking. Coming soon.</span>
       </div>
       <div className="c-nav">
-        <button type="button" className="c-btn c-btn-primary" onClick={() => goTo(1)}>
+        <button type="button" className="c-btn c-btn-quiet c-btn-outline" onClick={() => goTo(1)}>
           Change my server
         </button>
         <button type="button" className="c-btn c-btn-quiet" onClick={startOver}>
