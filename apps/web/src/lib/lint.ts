@@ -20,9 +20,17 @@ export interface LintReport {
 const VAGUE = /\b(stuff|things?|misc|various|handles?|does|helper|utility|data)\b/i;
 const WHEN = /\b(use (this )?when|use it when|when the user|use for|call this|use to)\b/i;
 
-export function lintTool(tool: Pick<Tool, "name" | "description" | "inputs">): LintReport {
+export function lintTool(tool: Pick<Tool, "name" | "description" | "inputs"> & Partial<Pick<Tool, "action" | "annotations">>): LintReport {
   const findings: LintFinding[] = [];
   const description = tool.description.trim();
+
+  const writes = tool.action?.type === "sql" ? tool.action.allowWrites : false;
+  if (writes && tool.annotations?.readOnlyHint) {
+    findings.push({ level: "warn", message: "readOnlyHint says this tool is safe, but it can write. Hosts trust hints to decide when to ask the user." });
+  }
+  if (writes && tool.action?.type === "sql" && tool.action.queryFrom) {
+    findings.push({ level: "warn", message: "The model writes the SQL and writes are allowed: one bad call can delete data." });
+  }
 
   if (!/^[a-z][a-z0-9]*(_[a-z0-9]+)*$/.test(tool.name)) {
     findings.push({ level: "tip", message: "Names read best as lowercase verb_noun, like get_forecast." });

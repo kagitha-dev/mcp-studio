@@ -90,9 +90,11 @@ export function Stage() {
 
   const chip = (lane: 1 | 2) => {
     if (!hop || hop.lane !== lane) return null;
-    const left = hop.at === "start" ? (hop.forward ? "12%" : "88%") : hop.forward ? "88%" : "12%";
+    // Travel edge to edge, but keep the chip inside its lane whatever its length.
+    const atRight = hop.at === "start" ? !hop.forward : hop.forward;
+    const style = atRight ? { left: "100%", transform: "translate(-100%, -50%)" } : { left: "0%", transform: "translate(0, -50%)" };
     return (
-      <span className={`chip ${hop.tone}`} style={{ left }} aria-hidden="true">
+      <span className={`chip ${hop.tone}`} style={style} aria-hidden="true">
         {hop.label}
       </span>
     );

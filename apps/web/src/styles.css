@@ -158,7 +158,7 @@ select.inp { font-family: var(--sans); }
 .node.pulse { box-shadow: 0 0 0 3px var(--amber); }
 .lane { position: relative; height: 44px; margin: 0 6px; }
 .lane::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px dashed var(--ink-line); }
-.chip { position: absolute; top: 50%; transform: translate(-50%, -50%); white-space: nowrap; font: 12px var(--mono); border-radius: var(--chip-radius); padding: 6px 10px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; transition: left 0.55s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s; }
+.chip { position: absolute; top: 50%; transform: translate(-50%, -50%); white-space: nowrap; font: 12px var(--mono); border-radius: var(--chip-radius); padding: 6px 10px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; transition: left 0.55s cubic-bezier(0.4, 0, 0.2, 1), transform 0.55s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s; }
 .chip.req { background: var(--paper); color: var(--ink); }
 .chip.res { background: var(--amber); color: #2a1e05; }
 .chip.err { background: var(--danger-ink); color: #2a0a05; }

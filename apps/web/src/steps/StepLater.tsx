@@ -2,11 +2,6 @@ import { actions, STEPS } from "../state/studio";
 import { StepHeading } from "./StepHeading";
 
 const LATER: Record<number, { lead: string; coming: string[]; now: { label: string; go: () => void } }> = {
-  5: {
-    lead: "Working servers you can run, read and change: a file server, a database and a GitHub server, each annotated line by line.",
-    coming: ["Database blueprint on SQLite in your browser", "File server on a virtual or granted folder", "GitHub server on the public API", "Resources and prompts in practice"],
-    now: { label: "Load the Hello world blueprint from the palette on the left", go: () => actions.setTab("test") },
-  },
   8: {
     lead: "Attach your server to a real AI app: a public URL from “Go live”, or one local command.",
     coming: ["One-click Go live URL", "Local runner command and config snippet", "Per-app connection instructions"],

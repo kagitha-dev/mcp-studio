@@ -6,7 +6,9 @@
  * them with the Phase 1 interpreter, exactly as the hosted endpoint will.
  */
 import { createServer, handleHttpRequest, type Adapters, type McpServer } from "@mcp-studio/core";
+import { grantedFolder, virtualFolder } from "./files";
 import type { WorkerRequest, WorkerResponse } from "./protocol";
+import { resetDatabase, sqliteAdapter } from "./sqlite";
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -51,6 +53,16 @@ const scriptAdapter: Adapters["script"] = {
 
 let server: McpServer | null = null;
 
+/** One adapters object for the worker's life: configure() swaps parts of it in place. */
+const adapters: Adapters = {
+  script: scriptAdapter,
+  // Browsers enforce CORS; the studio adds no proxy.
+  fetch: (input, init) => fetch(input, init),
+  sql: sqliteAdapter,
+  files: virtualFolder(),
+  secrets: {},
+};
+
 function reply(message: WorkerResponse) {
   self.postMessage(message);
 }
@@ -59,17 +71,19 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   const message = event.data;
   if (message.type === "load") {
     try {
-      server = createServer(message.project, {
-        adapters: {
-          script: scriptAdapter,
-          // Browsers enforce CORS; the studio adds no proxy.
-          fetch: (input, init) => fetch(input, init),
-        },
-      });
+      server = createServer(message.project, { adapters });
       reply({ id: message.id, type: "loaded" });
     } catch (error) {
       reply({ id: message.id, type: "error", error: (error as Error).message });
     }
+    return;
+  }
+  if (message.type === "configure") {
+    const { secrets, folder, resetDatabase: reset } = message.config;
+    if (secrets) adapters.secrets = { ...secrets };
+    if (folder !== undefined) adapters.files = folder ? grantedFolder(folder) : virtualFolder();
+    if (reset) resetDatabase();
+    reply({ id: message.id, type: "configured" });
     return;
   }
   if (message.type === "http") {

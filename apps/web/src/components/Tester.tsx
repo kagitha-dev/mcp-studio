@@ -5,6 +5,7 @@ import { learner } from "../runtime/instances";
 import { resultOf, type Exchange } from "../runtime/runtime";
 import { actions } from "../state/studio";
 import { callLatest } from "../state/sync";
+import { PromptsPanel, ResourcesPanel } from "./ResourcesPrompts";
 import { ArgsForm, ResultView, toArguments, type ArgValues } from "./ToolCall";
 
 interface ListedTool {
@@ -14,7 +15,32 @@ interface ListedTool {
   inputSchema: JsonSchema;
 }
 
+type View = "tools" | "resources" | "prompts";
+
 export function Tester() {
+  const [view, setView] = useState<View>("tools");
+  return (
+    <>
+      <div className="stack">
+        <span className="kick">§ 06 — Tester</span>
+        <h1 className="title">Run your server like an API</h1>
+        <p className="lead">
+          Forms are generated from each definition, the same way a host knows what to send. Every run is a real request to your server.
+        </p>
+      </div>
+      <div className="segmented" role="group" aria-label="What to test" style={{ maxWidth: 380 }}>
+        {(["tools", "resources", "prompts"] as const).map((v) => (
+          <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
+            {v[0]!.toUpperCase() + v.slice(1)}
+          </button>
+        ))}
+      </div>
+      {view === "tools" ? <ToolsTester /> : view === "resources" ? <ResourcesPanel /> : <PromptsPanel />}
+    </>
+  );
+}
+
+function ToolsTester() {
   const [tools, setTools] = useState<ListedTool[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [values, setValues] = useState<ArgValues>({});
@@ -47,14 +73,6 @@ export function Tester() {
 
   return (
     <>
-      <div className="stack">
-        <span className="kick">§ 06 — Tester</span>
-        <h1 className="title">Run your tools like API calls</h1>
-        <p className="lead">
-          The form is generated from each tool's input schema, the same way a host knows what to send. Every run is a real tools/call to your server.
-        </p>
-      </div>
-
       <div className="row">
         <span className="lbl">Tools from tools/list</span>
         <span className="spacer" />

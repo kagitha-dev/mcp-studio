@@ -12,8 +12,8 @@ A [kagitha.com](https://kagitha.com) lab.
 | --- | --- | --- |
 | 1 | Project file format and interpreter (`packages/core`) | ✅ Done |
 | 2 | Studio web app (`apps/web`): landing, stage, journey steps 1-4, tester, inspector | ✅ Done |
-| 3 | Palette: database (SQLite WASM), file server, GitHub | Next |
-| 4 | "Go live" endpoint on Vercel, with limits | Planned |
+| 3 | Palette: Hello world, Database (SQLite WASM), File server, GitHub, with walkthroughs | ✅ Done |
+| 4 | "Go live" endpoint on Vercel, with limits | Next |
 | 5 | Export to Python and Java, local runner | Planned |
 | 6 | GitHub sign-in, publish, gallery | Planned |
 | 7 | Spring Boot export | Planned |
@@ -66,6 +66,11 @@ What it implements:
 - **Journey steps 1-4:** use a tool through a scripted AI app; be the model and choose from names and descriptions only; build a first tool with a live definition and a description linter; write the response (text, structured output with an inferred `outputSchema`, error cases) and try it.
 - **Tester:** a form generated from each tool's input schema; every run is a real `tools/call`.
 - **Inspector:** a timeline of every message with its three layers (HTTP headers, per-request `_meta`, JSON-RPC body), a plain-English note, likely cause and fix for errors, and a break-it round that sends deliberately wrong requests.
+- **Palette (step 5):** four annotated blueprints, each with a run → watch → extend → fix walkthrough and a scripted chat connected to your server:
+  - *Hello world*: tools vs resources vs prompts.
+  - *Database*: a sample shop in SQLite (WebAssembly) with `list_tables`, `describe_table`, read-only `run_query`, the schema as a resource; extend with `top_customers`, then fix a "run any SQL" tool that can delete.
+  - *File server*: sample files or a real folder you grant (read-only); path-escape break-it.
+  - *GitHub*: `search_repos`, `list_issues`, `create_issue` on the public API, with replies shaped for the model and your own token kept in the tab, sent as a header only.
 - **Coach:** after each action: what you did, what crossed the wire, and why.
 
 Everything runs in the browser. The learner's server runs in a Web Worker; JavaScript actions run in a separate sandboxed worker with a 3 s limit. Projects are saved in browser storage and can be downloaded as a project file.

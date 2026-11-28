@@ -6,10 +6,19 @@
  * hosted Vercel function (templates + allowlisted HTTP only) and locally.
  */
 import type { Action } from "./project.js";
-import { renderString, renderValue } from "./template.js";
+import { lookup, renderString, renderValue } from "./template.js";
 
 export interface SqlAdapter {
-  query(sql: string, params: unknown[]): Promise<{ rows: Record<string, unknown>[]; columns?: string[] }>;
+  /**
+   * Runs one statement. When `readOnly` is true the adapter must guarantee no
+   * change persists (open read-only, or roll back), on top of the
+   * interpreter's own check.
+   */
+  query(
+    sql: string,
+    params: unknown[],
+    options?: { readOnly: boolean },
+  ): Promise<{ rows: Record<string, unknown>[]; columns?: string[]; changes?: number }>;
 }
 
 export interface FileEntry {
@@ -36,6 +45,12 @@ export interface Adapters {
   sql?: SqlAdapter;
   files?: FileAdapter;
   script?: ScriptAdapter;
+  /**
+   * Secrets the learner keeps in their own runtime (e.g. a GitHub token).
+   * Available as `{{secrets.NAME}}` in HTTP headers only, so they never end
+   * up in a URL, a body or anything the model reads.
+   */
+  secrets?: Record<string, string>;
   /** Per-call timeout for HTTP actions in milliseconds. Default 10 s. */
   httpTimeoutMs?: number;
   /** Maximum HTTP response body size in bytes. Default 1 MB. */
@@ -100,7 +115,15 @@ async function runHttp(
   if (!allowed) throw new ToolError(`Calls to ${url.host} are not allowed in this runtime.`);
 
   const headers: Record<string, string> = {};
-  for (const [key, value] of Object.entries(action.headers ?? {})) headers[key] = renderString(value, context);
+  const secrets = adapters.secrets ?? {};
+  for (const [key, value] of Object.entries(action.headers ?? {})) {
+    for (const needed of secretNames(value)) {
+      if (!secrets[needed]) {
+        throw new ToolError(`This tool needs the secret ${needed}, which is not set in this runtime.`);
+      }
+    }
+    headers[key] = renderString(value, { ...context, secrets });
+  }
 
   let body: string | undefined;
   if (action.method !== "GET" && action.body !== undefined) {
@@ -143,14 +166,44 @@ async function runHttp(
   }
 
   if (!response.ok) {
-    return { text: `${url.host} answered ${response.status} ${response.statusText}: ${truncate(raw, 500)}`, isError: true };
+    const message = (parsed as { message?: unknown })?.message;
+    const detail = typeof message === "string" ? message : truncate(raw, 300);
+    return { text: `${url.host} answered ${response.status} ${response.statusText}: ${detail}`.trim(), isError: true };
   }
 
-  const responseContext = { ...context, response: parsed, status: response.status };
+  const shaped = action.shape ? shapeValue(parsed, action.shape) : parsed;
+  const responseContext = { ...context, response: shaped, status: response.status };
   return {
-    text: action.text !== undefined ? renderString(action.text, responseContext) : typeof parsed === "string" ? parsed : JSON.stringify(parsed, null, 2),
+    text: action.text !== undefined ? renderString(action.text, responseContext) : typeof shaped === "string" ? shaped : JSON.stringify(shaped, null, 2),
     structured: action.structured === undefined ? undefined : renderValue(action.structured, responseContext),
   };
+}
+
+const SECRET_TOKEN = /\{\{\s*secrets\.([A-Za-z_][A-Za-z0-9_]*)/g;
+
+/** Names of secrets a template references, e.g. `Bearer {{secrets.GITHUB_TOKEN}}`. */
+export function secretNames(template: unknown): string[] {
+  if (typeof template !== "string") return [];
+  return [...template.matchAll(SECRET_TOKEN)].map((m) => m[1] ?? "");
+}
+
+/** Applies an HTTP action's `shape`: pick a path, keep some fields, cap the length. */
+export function shapeValue(value: unknown, shape: { path?: string; fields?: string[]; limit?: number }): unknown {
+  let current = shape.path ? lookup(value, shape.path) : value;
+  const pickFields = (item: unknown) => {
+    if (!shape.fields || !item || typeof item !== "object") return item;
+    const out: Record<string, unknown> = {};
+    for (const field of shape.fields) {
+      const key = field.split(".").at(-1) ?? field;
+      out[out[key] === undefined ? key : field] = lookup(item, field) ?? null;
+    }
+    return out;
+  };
+  if (Array.isArray(current)) {
+    if (shape.limit) current = current.slice(0, shape.limit);
+    return (current as unknown[]).map(pickFields);
+  }
+  return pickFields(current);
 }
 
 async function readLimited(response: Response, maxBytes: number): Promise<string> {
@@ -177,15 +230,22 @@ async function runSql(
   adapters: Adapters,
 ): Promise<ActionOutcome> {
   if (!adapters.sql) throw new ToolError("SQL queries are not available in this runtime.");
-  if (!action.allowWrites && !isReadOnlySql(action.query)) {
+  const query = action.queryFrom !== undefined ? String(args[action.queryFrom] ?? "") : action.query;
+  if (!query.trim()) throw new ToolError("There is no SQL query to run.");
+  if (!action.allowWrites && !isReadOnlySql(query)) {
     throw new ToolError("This tool is read-only: only a single SELECT statement is allowed.");
   }
   const params = action.params.map((name) => args[name] ?? null);
-  const { rows } = await adapters.sql.query(action.query, params);
-  return {
-    text: rows.length === 0 ? "No rows." : JSON.stringify(rows, null, 2),
-    structured: { rows },
-  };
+  let outcome: Awaited<ReturnType<SqlAdapter["query"]>>;
+  try {
+    outcome = await adapters.sql.query(query, params, { readOnly: !action.allowWrites });
+  } catch (error) {
+    throw new ToolError(`The database rejected the query: ${(error as Error).message}`);
+  }
+  const { rows, changes } = outcome;
+  const text =
+    rows.length > 0 ? JSON.stringify(rows, null, 2) : changes ? `${changes} row${changes === 1 ? "" : "s"} changed.` : "No rows.";
+  return { text, structured: { rows } };
 }
 
 /** Normalises a relative path and rejects anything that escapes the granted folder. */

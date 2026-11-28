@@ -1,25 +1,15 @@
-import { loadProject } from "@mcp-studio/core";
-import helloWorld from "../../../../packages/core/examples/hello-world.json";
+import { BLUEPRINTS } from "../lib/blueprints";
 import { useStore } from "../lib/store";
+import { loadBlueprint } from "../state/palette";
 import { actions, STEPS, studio } from "../state/studio";
 
-const AVAILABLE = new Set([1, 2, 3, 4, 6, 7]);
+const AVAILABLE = new Set([1, 2, 3, 4, 5, 6, 7]);
 
 export function Rail() {
   const step = useStore(studio, (s) => s.step);
   const tab = useStore(studio, (s) => s.tab);
   const completed = useStore(studio, (s) => s.completed);
-  const toolCount = useStore(studio, (s) => s.project.tools.length);
-
-  const loadHello = () => {
-    if (toolCount > 0 && !window.confirm("Replace your current project with the Hello world blueprint?")) return;
-    actions.replaceProject(loadProject(helloWorld));
-    actions.say({
-      did: "loaded the Hello world blueprint.",
-      wire: "the studio reloaded your server and fetched tools/list again.",
-      why: "Hello world is the smallest complete server: one tool, one resource, one prompt. Open the Test tab to call it.",
-    });
-  };
+  const active = useStore(studio, (s) => s.blueprint?.id);
 
   return (
     <aside className="rail" aria-label="Journey and palette">
@@ -48,12 +38,16 @@ export function Rail() {
       </nav>
       <div className="stack" style={{ gap: 8 }}>
         <span className="kick">Palette</span>
-        <button type="button" className="opt" style={{ textAlign: "left" }} onClick={loadHello}>
-          Hello world
-        </button>
-        {["File server", "Database", "GitHub"].map((name) => (
-          <button key={name} type="button" className="opt" style={{ textAlign: "left" }} disabled title="Arrives with the palette release">
-            {name} <span className="kick" style={{ fontSize: 10 }}>· soon</span>
+        {BLUEPRINTS.map((bp) => (
+          <button
+            key={bp.id}
+            type="button"
+            className={`opt${active === bp.id ? " selected" : ""}`}
+            style={{ textAlign: "left" }}
+            title={bp.summary}
+            onClick={() => (active === bp.id ? actions.goToStep(5) : loadBlueprint(bp.id))}
+          >
+            {bp.title}
           </button>
         ))}
       </div>

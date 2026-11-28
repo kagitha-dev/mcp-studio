@@ -29,10 +29,22 @@ Optional: `title`, `annotations` (`readOnlyHint`, `destructiveHint`, `idempotent
 | `type` | Fields | Runs where |
 | --- | --- | --- |
 | `template` | `text`, `structured?` | Everywhere |
-| `http` | `method`, `url`, `headers?`, `body?`, `text?`, `structured?` | Browser; hosted only for allowlisted hosts |
-| `sql` | `query` with `?` placeholders, `params` (input names, in order), `allowWrites` (default false) | Browser (SQLite WASM), local runner |
+| `http` | `method`, `url`, `headers?`, `body?`, `text?`, `structured?`, `shape?` | Browser; hosted only for allowlisted hosts |
+| `sql` | `query` with `?` placeholders, `params` (input names, in order), or `queryFrom` (an input holding the whole query); `allowWrites` (default false) | Browser (SQLite WASM), local runner |
 | `file` | `operation` (`read` / `list` / `search`), `path`, `query?` | Browser (virtual or granted folder), local runner |
 | `script` | `code` (function body receiving `input`) | Browser sandbox, local runner |
+
+### HTTP response shaping
+
+`shape` trims an API reply before anything else sees it, so the model gets only what it needs: `path` picks part of the JSON (`"items"`), `fields` keeps named fields of each item (dotted paths allowed; the key is the last segment, so `user.login` becomes `login`), `limit` caps a list. `{{response}}` and the default text then refer to the shaped value.
+
+### Secrets
+
+`{{secrets.NAME}}` is available in HTTP **headers only**, for example `"Authorization": "Bearer {{secrets.GITHUB_TOKEN}}"`. Values come from the runtime (the studio keeps them in the browser tab), never from the project file. A project that references a secret in a URL, body or text is invalid, and a call whose secret is missing returns a tool error without sending anything.
+
+### SQL safety
+
+Without `allowWrites`, a query must be a single `SELECT` (or `WITH` / `EXPLAIN`), and runtimes run it inside a transaction that is always rolled back. Inputs are bound to `?` placeholders, never pasted into the SQL.
 
 ### Templates
 
