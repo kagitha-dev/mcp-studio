@@ -46,7 +46,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: maven
       - name: Java server compiles
         run: mvn -B -ntp -f "$RUNNER_TEMP/export/java/pom.xml" compile
       - name: Java server answers a tool call
