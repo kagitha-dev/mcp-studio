@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, course-rebuild]
   pull_request:
 
 jobs:
@@ -18,3 +18,39 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  generated-code:
+    # Builds and calls the Python and Java projects the studio exports,
+    # against the exact SDK versions they pin.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Generate the sample projects
+        run: EXPORT_OUT="$RUNNER_TEMP/export" npm test -w @mcp-studio/web
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Python server answers a tool call
+        run: |
+          cd "$RUNNER_TEMP/export/python"
+          pip install -r requirements.txt
+          python server.py &
+          "$GITHUB_WORKSPACE/scripts/smoke-generated.sh"
+          kill %1
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Java server compiles
+        run: mvn -B -ntp -f "$RUNNER_TEMP/export/java/pom.xml" compile
+      - name: Java server answers a tool call
+        run: |
+          mvn -B -ntp -f "$RUNNER_TEMP/export/java/pom.xml" exec:java &
+          "$GITHUB_WORKSPACE/scripts/smoke-generated.sh"
+          kill %1
