@@ -5,7 +5,7 @@
  */
 import { buildHeaders, buildRequest, type HttpRequestLike, type HttpResponseLike, type RequestOptions } from "@mcp-studio/core";
 import { createStore } from "../lib/store";
-import type { WorkerRequest, WorkerResponse } from "./protocol";
+import type { WorkerConfig, WorkerRequest, WorkerResponse } from "./protocol";
 
 export type Origin = "host" | "studio" | "tester" | "inspector";
 export type ExchangeKind = "ok" | "tool-error" | "protocol-error" | "transport-error";
@@ -25,6 +25,7 @@ export interface Exchange {
 
 export interface Transport {
   load(project: unknown): Promise<void>;
+  configure?(config: WorkerConfig): Promise<void>;
   send(request: HttpRequestLike & { headers: Record<string, string> }): Promise<HttpResponseLike>;
   dispose?(): void;
 }
@@ -47,6 +48,10 @@ export function workerTransport(): Transport {
   return {
     async load(project) {
       const reply = await call({ type: "load", project } as never);
+      if (reply.type === "error") throw new Error(reply.error);
+    },
+    async configure(config) {
+      const reply = await call({ type: "configure", config } as never);
       if (reply.type === "error") throw new Error(reply.error);
     },
     async send(request) {
@@ -86,6 +91,12 @@ export class Runtime {
   load(project: unknown, label?: string): Promise<void> {
     if (label) this.label = label;
     this.ready = this.ready.catch(() => undefined).then(() => this.transport.load(project));
+    return this.ready;
+  }
+
+  /** Changes runtime-only settings (secrets, folder, database) without touching the project. */
+  configure(config: WorkerConfig): Promise<void> {
+    this.ready = this.ready.catch(() => undefined).then(() => this.transport.configure?.(config));
     return this.ready;
   }
 
@@ -138,12 +149,12 @@ function parse(text: string): unknown {
 }
 
 /** Convenience accessors for a JSON-RPC response body. */
-export function resultOf(exchange: Exchange): Record<string, any> | undefined {
-  const body = exchange.response.body as { result?: Record<string, any> } | null;
+export function resultOf(exchange: Exchange | null | undefined): Record<string, any> | undefined {
+  const body = exchange?.response?.body as { result?: Record<string, any> } | null | undefined;
   return body && typeof body === "object" ? body.result : undefined;
 }
 
-export function errorOf(exchange: Exchange): { code: number; message: string; data?: unknown } | undefined {
-  const body = exchange.response.body as { error?: { code: number; message: string; data?: unknown } } | null;
+export function errorOf(exchange: Exchange | null | undefined): { code: number; message: string; data?: unknown } | undefined {
+  const body = exchange?.response?.body as { error?: { code: number; message: string; data?: unknown } } | null | undefined;
   return body && typeof body === "object" ? body.error : undefined;
 }

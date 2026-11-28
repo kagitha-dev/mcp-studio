@@ -23,6 +23,8 @@ export interface StudioState {
   toolIndex: number;
   /** Selected exchange in the inspector (by sequence number). */
   selected: number | null;
+  /** The blueprint whose walkthrough is active, and the wire-log position when it was loaded. */
+  blueprint: { id: "hello" | "database" | "files" | "github"; sinceSeq: number } | null;
 }
 
 export const STEPS = [
@@ -63,7 +65,7 @@ export function starterTool(): Tool {
 
 const KEY = "mcp-studio:state:v1";
 
-type Persisted = Pick<StudioState, "level" | "step" | "completed" | "coachOpen" | "project" | "toolIndex" | "showWhatChanged">;
+type Persisted = Pick<StudioState, "level" | "step" | "completed" | "coachOpen" | "project" | "toolIndex" | "showWhatChanged" | "blueprint">;
 
 function initial(): StudioState {
   const saved = safeStorage.read<Persisted>(KEY);
@@ -80,6 +82,8 @@ function initial(): StudioState {
     project,
     toolIndex: Math.min(saved?.toolIndex ?? 0, Math.max(project.tools.length - 1, 0)),
     selected: null,
+    // The wire log starts empty on each visit, so walkthroughs restart from 0.
+    blueprint: saved?.blueprint ? { id: saved.blueprint.id, sinceSeq: 0 } : null,
   };
 }
 
@@ -95,6 +99,7 @@ studio.subscribe(() => {
     project: s.project,
     toolIndex: s.toolIndex,
     showWhatChanged: s.showWhatChanged,
+    blueprint: s.blueprint,
   } satisfies Persisted);
 });
 
@@ -160,10 +165,10 @@ export const actions = {
   selectTool(index: number) {
     studio.set((s) => ({ ...s, toolIndex: index }));
   },
-  replaceProject(project: Project) {
-    studio.set((s) => ({ ...s, project, toolIndex: 0 }));
+  replaceProject(project: Project, blueprint: StudioState["blueprint"] = null) {
+    studio.set((s) => ({ ...s, project, toolIndex: 0, blueprint }));
   },
   reset() {
-    studio.set((s) => ({ ...s, project: starterProject(), toolIndex: 0, completed: [], step: s.level === "theory" ? 3 : 1, coach: null }));
+    studio.set((s) => ({ ...s, project: starterProject(), toolIndex: 0, completed: [], step: s.level === "theory" ? 3 : 1, coach: null, blueprint: null }));
   },
 };

@@ -7,14 +7,15 @@ import { buildToolDefinition, parseProject, type ProjectIssue } from "@mcp-studi
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "../lib/store";
 import { learner } from "../runtime/instances";
+import type { Origin } from "../runtime/runtime";
 import { studio } from "./studio";
 
 /** Loads the current draft (skipping the edit debounce) and calls a tool on it. */
-export async function callLatest(name: string, args: Record<string, unknown>) {
+export async function callLatest(name: string, args: Record<string, unknown>, origin: Origin = "tester") {
   const parsed = parseProject(studio.get().project);
   const runtime = learner();
   if (parsed.ok) await runtime.load(parsed.project, parsed.project.server.name);
-  return runtime.send("tools/call", { name, arguments: args }, "tester");
+  return runtime.send("tools/call", { name, arguments: args }, origin);
 }
 
 export function useLearnerSync(): ProjectIssue[] {

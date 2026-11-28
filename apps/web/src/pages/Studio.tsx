@@ -16,6 +16,8 @@ import { Step2BeTheModel } from "../steps/Step2BeTheModel";
 import { Step3BuildTool } from "../steps/Step3BuildTool";
 import { Step4Response } from "../steps/Step4Response";
 import { StepLater } from "../steps/StepLater";
+import { Step5Palette } from "../steps/Step5Palette";
+import { applySecrets } from "../state/palette";
 
 export function Studio() {
   const tab = useStore(studio, (s) => s.tab);
@@ -25,6 +27,7 @@ export function Studio() {
 
   useEffect(() => {
     void demo().load(DEMO_PROJECT);
+    void applySecrets();
   }, []);
 
   useEffect(() => {
@@ -38,6 +41,7 @@ export function Studio() {
   else if (step === 2) content = <Step2BeTheModel />;
   else if (step === 3) content = <Step3BuildTool issues={issues} />;
   else if (step === 4) content = <Step4Response />;
+  else if (step === 5) content = <Step5Palette />;
   else content = <StepLater n={step} />;
 
   return (

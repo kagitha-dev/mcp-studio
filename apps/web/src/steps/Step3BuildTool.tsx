@@ -1,5 +1,5 @@
 import type { Action, ProjectIssue, Tool, ToolInput } from "@mcp-studio/core";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { lintTool } from "../lib/lint";
 import { SPEC } from "../lib/spec";
 import { useStore } from "../lib/store";
@@ -17,8 +17,8 @@ const TYPE_LABELS: Record<ToolInput["type"], string> = {
 const ACTIONS: { type: Action["type"]; label: string; available: boolean }[] = [
   { type: "template", label: "Template", available: true },
   { type: "http", label: "HTTP call", available: true },
-  { type: "sql", label: "SQL query", available: false },
-  { type: "file", label: "File read", available: false },
+  { type: "sql", label: "SQL query", available: true },
+  { type: "file", label: "File read", available: true },
   { type: "script", label: "JavaScript", available: true },
 ];
 
@@ -32,7 +32,7 @@ function defaultAction(type: Action["type"], tool: Tool): Action {
     case "script":
       return { type, code: `// input holds the arguments the model sent\nreturn \`You sent \${JSON.stringify(input)}\`;` };
     case "sql":
-      return { type, query: "SELECT 1", params: [], allowWrites: false };
+      return { type, query: "SELECT name, city FROM customers WHERE city = ?", params: tool.inputs[0] ? [first] : [], allowWrites: false };
     case "file":
       return { type, operation: "read", path: `{{${first}}}` };
   }
@@ -247,7 +247,13 @@ export function Step3BuildTool({ issues }: { issues: ProjectIssue[] }) {
               aria-checked={tool.action.type === a.type}
               className="opt"
               disabled={!a.available}
-              title={a.available ? undefined : "Arrives with the palette release (SQLite and folders in the browser)"}
+              title={
+                a.type === "sql"
+                  ? "Runs against the sample shop database (SQLite in your browser)"
+                  : a.type === "file"
+                    ? "Reads the sample files, or a folder you share from the File server walkthrough"
+                    : undefined
+              }
               onClick={() => {
                 if (tool.action.type === a.type) return;
                 update((t) => ({ ...t, action: defaultAction(a.type, t), outputSchema: undefined }));
@@ -263,6 +269,7 @@ export function Step3BuildTool({ issues }: { issues: ProjectIssue[] }) {
           ))}
         </div>
         <ActionConfig tool={tool} onChange={(action) => update((t) => ({ ...t, action }))} />
+        <ActionJson key={`${index}-${tool.action.type}`} tool={tool} onChange={(action) => update((t) => ({ ...t, action }))} />
       </div>
 
       <Challenge done={done}>Give your tool at least one input and a description the linter calls “clear to a model”.</Challenge>
@@ -402,7 +409,162 @@ function ActionConfig({ tool, onChange }: { tool: Tool; onChange: (a: Action) =>
           <p className="hint">Runs in a sandboxed worker with a 3 second limit. Return a string for the model, or an object for structured output.</p>
         </div>
       );
-    default:
-      return <p className="hint">This action type arrives with the palette.</p>;
+    case "sql":
+      return <SqlConfig tool={tool} action={action} onChange={onChange} />;
+    case "file":
+      return (
+        <div className="stack" style={{ gap: 10 }}>
+          <div className="row" role="radiogroup" aria-label="File operation">
+            {(["read", "list", "search"] as const).map((op) => (
+              <button key={op} type="button" role="radio" aria-checked={action.operation === op} className="opt" onClick={() => onChange({ ...action, operation: op })}>
+                {op === "read" ? "Read a file" : op === "list" ? "List a folder" : "Search text"}
+              </button>
+            ))}
+          </div>
+          <label className="lbl" htmlFor="a-path">
+            Path (relative to the shared folder)
+          </label>
+          <input id="a-path" className="inp" value={action.path} placeholder="{{path}} or notes" onChange={(e) => onChange({ ...action, path: e.target.value })} />
+          {action.operation === "search" ? (
+            <>
+              <label className="lbl" htmlFor="a-query">
+                Text to search for
+              </label>
+              <input id="a-query" className="inp" value={action.query ?? ""} placeholder="{{query}}" onChange={(e) => onChange({ ...action, query: e.target.value })} />
+            </>
+          ) : null}
+          <p className="hint">
+            Use {"{{path}}"} to let the model choose, or a fixed path to keep it in one place. Paths with “..” or a leading “/” are always refused.
+          </p>
+        </div>
+      );
   }
+}
+
+function SqlConfig({ tool, action, onChange }: { tool: Tool; action: Extract<Action, { type: "sql" }>; onChange: (a: Action) => void }) {
+  const fromInput = action.queryFrom !== undefined;
+  return (
+    <div className="stack" style={{ gap: 10 }}>
+      <div className="row" role="radiogroup" aria-label="Where the query comes from">
+        <button type="button" role="radio" aria-checked={!fromInput} className="opt" onClick={() => onChange({ ...action, queryFrom: undefined })}>
+          Fixed query
+        </button>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={fromInput}
+          className="opt"
+          disabled={tool.inputs.length === 0}
+          onClick={() => onChange({ ...action, queryFrom: tool.inputs.find((i) => i.type === "string")?.name ?? tool.inputs[0]?.name })}
+        >
+          The model writes the query
+        </button>
+      </div>
+      {fromInput ? (
+        <div className="stack">
+          <label className="lbl" htmlFor="a-from">
+            Input that holds the SQL
+          </label>
+          <select id="a-from" className="inp" value={action.queryFrom} onChange={(e) => onChange({ ...action, queryFrom: e.target.value })}>
+            {tool.inputs.map((i) => (
+              <option key={i.name}>{i.name}</option>
+            ))}
+          </select>
+        </div>
+      ) : (
+        <>
+          <label className="lbl" htmlFor="a-sql">
+            Query
+          </label>
+          <textarea id="a-sql" className="inp" rows={3} spellCheck={false} value={action.query} onChange={(e) => onChange({ ...action, query: e.target.value })} />
+          <label className="lbl" htmlFor="a-params">
+            Inputs bound to each ?, in order
+          </label>
+          <input
+            id="a-params"
+            className="inp"
+            placeholder="city, limit"
+            value={action.params.join(", ")}
+            onChange={(e) =>
+              onChange({
+                ...action,
+                params: e.target.value
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+              })
+            }
+          />
+          <p className="hint">Inputs are bound as parameters, never pasted into the SQL, so a model can't inject a second statement.</p>
+        </>
+      )}
+      <label className="check" style={{ color: action.allowWrites ? "var(--accent)" : undefined, fontWeight: action.allowWrites ? 600 : 400 }}>
+        <input type="checkbox" checked={action.allowWrites} onChange={(e) => onChange({ ...action, allowWrites: e.target.checked })} />
+        Allow writes (INSERT, UPDATE, DELETE)
+      </label>
+      {action.allowWrites ? (
+        <p className="callout" style={{ margin: 0 }}>
+          This tool can change or delete data. Mark it with destructiveHint so hosts ask the user first, and never let the model write the SQL for a tool that can
+          write.
+        </p>
+      ) : (
+        <p className="hint">Read-only: only a single SELECT runs, inside a transaction that is always rolled back.</p>
+      )}
+    </div>
+  );
+}
+
+/** The action exactly as stored in the project file, editable for anything the form doesn't cover (headers, response shaping). */
+function ActionJson({ tool, onChange }: { tool: Tool; onChange: (a: Action) => void }) {
+  const [text, setText] = useState(() => JSON.stringify(tool.action, null, 2));
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    // Only reformat when the action changed elsewhere, not while it is being typed here.
+    setText((current) => {
+      try {
+        if (JSON.stringify(JSON.parse(current)) === JSON.stringify(tool.action)) return current;
+      } catch {
+        /* mid-edit */
+      }
+      return JSON.stringify(tool.action, null, 2);
+    });
+  }, [tool.action]);
+  return (
+    <details>
+      <summary className="hint" style={{ cursor: "pointer", padding: "8px 0" }}>
+        Edit the action as JSON (headers, response shape, everything)
+      </summary>
+      <div className="stack" style={{ gap: 6 }}>
+        <label className="sr-only" htmlFor="a-json">
+          Action JSON
+        </label>
+        <textarea
+          id="a-json"
+          className="inp"
+          rows={10}
+          spellCheck={false}
+          value={text}
+          aria-invalid={!!error}
+          onChange={(e) => {
+            setText(e.target.value);
+            try {
+              const value = JSON.parse(e.target.value) as Action;
+              if (!value || typeof value !== "object" || !("type" in value)) throw new Error('needs a "type"');
+              setError(null);
+              onChange(value);
+            } catch (err) {
+              setError((err as Error).message);
+            }
+          }}
+        />
+        {error ? (
+          <p className="hint" style={{ color: "var(--accent)" }}>
+            Not applied yet: {error}
+          </p>
+        ) : (
+          <p className="hint">Changes apply as you type. The project file schema is in docs/project-format.md.</p>
+        )}
+      </div>
+    </details>
+  );
 }

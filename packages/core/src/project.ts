@@ -63,13 +63,31 @@ export const httpActionSchema = z.object({
   text: z.string().optional(),
   /** Structured output template; may reference `{{response}}`. */
   structured: z.unknown().optional(),
+  /**
+   * Trims the reply before templating, so the model gets only what it needs:
+   * `path` picks a part of the JSON (e.g. `items`), `fields` keeps named
+   * fields of each item (dotted paths allowed; the key is the last segment),
+   * `limit` caps list length.
+   */
+  shape: z
+    .object({
+      path: z.string().optional(),
+      fields: z.array(z.string().min(1)).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    })
+    .optional(),
 });
 
 /** Runs a parameterised SQL query through a host-provided database adapter. */
 export const sqlActionSchema = z.object({
   type: z.literal("sql"),
   /** Query with `?` placeholders. Never interpolate inputs into the SQL text. */
-  query: z.string().min(1),
+  query: z.string().default(""),
+  /**
+   * Take the whole query from this input instead (for a "run any query" tool).
+   * Still read-only unless `allowWrites` is set.
+   */
+  queryFrom: z.string().optional(),
   /** Input names bound, in order, to the `?` placeholders. */
   params: z.array(z.string()).default([]),
   /** Allow statements other than SELECT. Off by default (read-only). */
@@ -207,7 +225,29 @@ export const projectSchema = z
     dupes(project.prompts.map((p) => ({ key: p.name })), "prompts");
     project.tools.forEach((tool, toolIndex) => {
       dupes(tool.inputs.map((i) => ({ key: i.name })), `tools.${toolIndex}.inputs`);
+      if (tool.action.type === "http") {
+        const { url, body, text, structured } = tool.action;
+        const outside = JSON.stringify([url, body ?? null, text ?? null, structured ?? null]);
+        if (/\{\{\s*secrets\./.test(outside)) {
+          ctx.addIssue({
+            code: "custom",
+            message: "Secrets can only be used in HTTP headers, so they never reach a URL, a log or the model",
+            path: ["tools", toolIndex, "action"],
+          });
+        }
+      }
       if (tool.action.type === "sql") {
+        const { queryFrom, query } = tool.action;
+        if (queryFrom !== undefined && !tool.inputs.some((i) => i.name === queryFrom)) {
+          ctx.addIssue({
+            code: "custom",
+            message: `The query comes from input "${queryFrom}", which this tool does not have`,
+            path: ["tools", toolIndex, "action", "queryFrom"],
+          });
+        }
+        if (queryFrom === undefined && query.trim() === "") {
+          ctx.addIssue({ code: "custom", message: "Write a SQL query", path: ["tools", toolIndex, "action", "query"] });
+        }
         for (const param of tool.action.params) {
           if (!tool.inputs.some((i) => i.name === param)) {
             ctx.addIssue({
