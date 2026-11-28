@@ -11,8 +11,8 @@ A [kagitha.com](https://kagitha.com) lab.
 | Phase | Scope | State |
 | --- | --- | --- |
 | 1 | Project file format and interpreter (`packages/core`) | ✅ Done |
-| 2 | Studio web app: the stage, journey steps 1-4, inspector | Next |
-| 3 | Palette: hello world, database (SQLite WASM), file server, GitHub | Planned |
+| 2 | Studio web app (`apps/web`): landing, stage, journey steps 1-4, tester, inspector | ✅ Done |
+| 3 | Palette: database (SQLite WASM), file server, GitHub | Next |
 | 4 | "Go live" endpoint on Vercel, with limits | Planned |
 | 5 | Export to Python and Java, local runner | Planned |
 | 6 | GitHub sign-in, publish, gallery | Planned |
@@ -21,6 +21,8 @@ A [kagitha.com](https://kagitha.com) lab.
 ## Repository layout
 
 ```
+apps/
+  web/        The studio: React + Vite, the learner's server runs in a Web Worker
 packages/
   core/       Project file schema + 2026-07-28 interpreter, shared by browser and hosted runtime
 docs/
@@ -57,10 +59,24 @@ What it implements:
 - Input validation (JSON Schema 2020-12) returned as tool errors the model can read; output-schema checks on structured content
 - Actions: **template**, **HTTP** (URL policy, timeout, size cap), **SQL** (bound parameters, read-only by default), **file** (path-escape protection), **script** (host sandbox)
 
+## The studio (`apps/web`)
+
+- **Landing** asks where you're starting from: new to MCP (full guidance), know the theory (starts at step 3, coach collapsed), or built on the old spec (a "what changed" lens comparing the handshake-and-session model with today's self-contained requests).
+- **The stage** is always on screen: Host ↔ Client ↔ your server, with each message animated across it and a wire log underneath. Click any row to open it in the inspector.
+- **Journey steps 1-4:** use a tool through a scripted AI app; be the model and choose from names and descriptions only; build a first tool with a live definition and a description linter; write the response (text, structured output with an inferred `outputSchema`, error cases) and try it.
+- **Tester:** a form generated from each tool's input schema; every run is a real `tools/call`.
+- **Inspector:** a timeline of every message with its three layers (HTTP headers, per-request `_meta`, JSON-RPC body), a plain-English note, likely cause and fix for errors, and a break-it round that sends deliberately wrong requests.
+- **Coach:** after each action: what you did, what crossed the wire, and why.
+
+Everything runs in the browser. The learner's server runs in a Web Worker; JavaScript actions run in a separate sandboxed worker with a 3 s limit. Projects are saved in browser storage and can be downloaded as a project file.
+
+Deploys to Vercel as a static site (`vercel.json` at the repo root).
+
 ## Development
 
 ```bash
 npm install
+npm run dev -w @mcp-studio/web   # studio at http://localhost:5173
 npm test         # vitest
 npm run typecheck
 npm run build
