@@ -418,6 +418,7 @@ import java.util.Map;
 
 import io.modelcontextprotocol.modern.McpSchema.CallToolResult;
 import io.modelcontextprotocol.modern.McpSchema.Implementation;
+import io.modelcontextprotocol.modern.McpSchema.TextContent;
 import io.modelcontextprotocol.modern.McpSchema.Tool;
 import io.modelcontextprotocol.modern.client.McpClient;
 import io.modelcontextprotocol.modern.client.McpSyncClient;
@@ -439,7 +440,7 @@ public class Client {
 
         // "Who are you?" (server/discover)
         var server = client.discover();
-        System.out.println("Connected. The server offers: " + server.capabilities());
+        System.out.println("Connected. The server offers tools: " + (server.capabilities().tools() != null));
 
         // "What tools do you have?" (tools/list)
         for (Tool tool : client.listTools().list().tools()) {
@@ -450,7 +451,11 @@ public class Client {
         CallToolResult result = client.tool(${quote(state.toolName)})
             .arguments(Map.of(${args}))
             .call();
-        System.out.println("Reply: " + result.content());
+        for (var part : result.content()) {
+            if (part instanceof TextContent text) {
+                System.out.println("Reply: " + text.text());
+            }
+        }
     }
 }
 `;
