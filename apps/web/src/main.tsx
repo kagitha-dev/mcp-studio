@@ -1,5 +1,6 @@
 import { StrictMode, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
+import { Analytics } from "@vercel/analytics/react";
 import { Chapter1 } from "./course/Chapter1";
 import { Chapter2 } from "./course/Chapter2";
 import { Chapter3 } from "./course/Chapter3";
@@ -17,8 +18,21 @@ function subscribe(callback: () => void) {
   return () => window.removeEventListener("hashchange", callback);
 }
 
+function useHash() {
+  return useSyncExternalStore(subscribe, () => window.location.hash);
+}
+
+// The app routes on the URL hash, which Vercel Analytics ignores by default.
+// Report each hash route as its own page so chapters show up separately.
+function PageAnalytics() {
+  const hash = useHash();
+  const path = hash.startsWith("#/") ? hash.slice(1) : "/";
+  const route = path.match(/^\/[^/?#]*/)?.[0] ?? "/";
+  return <Analytics route={route} path={path} />;
+}
+
 function App() {
-  const hash = useSyncExternalStore(subscribe, () => window.location.hash);
+  const hash = useHash();
   if (hash.startsWith("#/learn")) return <Chapter1 />;
   if (hash.startsWith("#/client")) return <Chapter2 />;
   if (hash.startsWith("#/host")) return <Chapter3 />;
@@ -35,5 +49,6 @@ createRoot(document.getElementById("root")!).render(
     <ErrorBoundary>
       <App />
     </ErrorBoundary>
+    <PageAnalytics />
   </StrictMode>,
 );
