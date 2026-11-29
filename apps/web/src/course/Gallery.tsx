@@ -7,7 +7,7 @@ import { ToolCard } from "./Chapter2";
 import { toolsSeen, type ToolSeen } from "./client";
 import { GALLERY, galleryServer, type GalleryServer } from "./gallery";
 import { AppBubble, Arrow, Cloud, Shell, Toolbox } from "./Shell";
-import { course, hostUnlocked, update, type CourseState } from "./state";
+import { clientUnlocked, course, hostUnlocked, update, type CourseState } from "./state";
 import { Progress, RealMessages, Snippet, StepCard } from "./ui";
 
 const STEPS = 5;
@@ -26,23 +26,6 @@ export function Gallery() {
   const id = /^#\/servers\/([a-z]+)/.exec(window.location.hash)?.[1];
   const server = id ? galleryServer(id) : undefined;
 
-  if (!hostUnlocked(state)) {
-    return (
-      <Shell chapter={null} part="server">
-        <section className="c-card">
-          <div className="c-stack-s">
-            <h1 className="c-title">Build your client first</h1>
-            <p className="c-lead">Here you talk to ready-made servers the way a client does. Finish chapters 1 and 2, then come back.</p>
-          </div>
-          <div className="c-nav">
-            <a className="c-btn c-btn-primary" href={state.step > 5 ? "#/client" : "#/learn"}>
-              Carry on with the course
-            </a>
-          </div>
-        </section>
-      </Shell>
-    );
-  }
   if (server) {
     return (
       <Shell chapter={null} part="server">
@@ -57,7 +40,7 @@ export function Gallery() {
           <h1 id="gallery-title" className="c-title">
             Real servers
           </h1>
-          <p className="c-lead">Your server says hello. Here are three kinds of server people use every day. Each one is a small practice version that runs in this tab, so you can look at its tools and try them.</p>
+          <p className="c-lead">{clientUnlocked(state) ? "Your server says hello. Here are" : "Here are"} three kinds of server people use every day. Each one is a small practice version that runs in this tab, so you can look at its tools and try them.</p>
         </div>
         <ul className="c-gallery">
           {GALLERY.map((item) => (
@@ -73,6 +56,11 @@ export function Gallery() {
           ))}
         </ul>
         <p className="c-hint">These are teaching versions, made small on purpose. The last step of each one points you to the real server for that job.</p>
+        {!hostUnlocked(state) && (
+          <p className="c-note">
+            <strong>New to MCP?</strong> These pages use the words server, client, tool and model. <a href="#/learn">The three chapters</a> teach each one by having you build it.
+          </p>
+        )}
         <div className="c-nav">
           <a className="c-btn c-btn-quiet c-btn-outline" href="#/">
             Back to the start
@@ -189,7 +177,7 @@ function ToolsStep({ server, state, tools, onTools, frame }: { server: GallerySe
       title="Ask what it can do"
       lead={
         <>
-          You have never seen <strong>{name}</strong> before. Neither has your client. Find out what it offers the same way as in chapter 2: ask.
+          Nobody has told you what <strong>{name}</strong> can do. A client finds out by asking. The message is called <code className="c-tag">tools/list</code>{hostUnlocked(state) ? ", the one you sent in chapter 2" : ""}.
         </>
       }
       next="Next: try a tool"
@@ -222,9 +210,9 @@ function ToolsStep({ server, state, tools, onTools, frame }: { server: GallerySe
               </div>
             </div>
             <p className="c-note">
-              <strong>Worth noticing:</strong> each description says what the tool does and when to use it. That is how a model picks one tool out of several, the way you did in chapter 3.
+              <strong>Worth noticing:</strong> each description says what the tool does and when to use it. That is all a model has to go on when it picks one tool out of several.
             </p>
-            {exchange && <RealMessages exchange={exchange} note="The same tools/list message your client sent to your own server. Every MCP server answers it." />}
+            {exchange && <RealMessages exchange={exchange} note="Every MCP server answers this message, whoever made it. That is what lets one client talk to all of them." />}
           </>
         )}
       </div>
@@ -263,7 +251,7 @@ function TryStep({ server, state, tools, tried, onTried, frame }: { server: Gall
   };
 
   return (
-    <StepCard title="Try its tools" lead="Pick a tool and run it. This sends a real tools/call, the same message as in chapter 2. Try more than one." next="Next: the lesson in this server" {...frame} blocker={() => (tried ? null : "Run a tool first.")}>
+    <StepCard title="Try its tools" lead="Pick a tool and run it. Each run sends the server a real message, called tools/call. Try more than one." next="Next: the lesson in this server" {...frame} blocker={() => (tried ? null : "Run a tool first.")}>
       {tools && tool ? (
         <>
           <div className="c-segment c-segment-wrap" role="group" aria-label="Tool">

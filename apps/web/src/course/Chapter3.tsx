@@ -559,7 +559,7 @@ function Done({ state }: { state: CourseState }) {
           <h2 className="c-subtitle">What you can do now</h2>
           <p className="c-hint">Your server is real. Take it further with any of these. Each one adds to what you built.</p>
         </div>
-        <ExtrasList />
+        <ExtrasList state={state} />
       </div>
       <div className="c-nav">
         <button type="button" className="c-btn c-btn-quiet c-btn-outline" onClick={() => goToHost(1)}>

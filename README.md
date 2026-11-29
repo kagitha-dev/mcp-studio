@@ -74,7 +74,7 @@ What it implements:
 - **Three chapters**, one small step per screen: build a server (`#/learn`), build a client (`#/client`), build a host (`#/host`). Every step sends real 2026-07-28 messages to the learner's own server.
 - **The big picture:** a button in the header opens a map of how the pieces fit together, and marks the one being built.
 - **Extras**, open once chapter 1 is done: add another tool (`#/tool`), a tool that fetches live weather (`#/data`), and a guide to using the server in a real AI app (`#/connect`).
-- **Real servers** (`#/servers`), open once chapter 2 is done: five-step walkthroughs of a file server, a database server and a GitHub server. Small teaching versions that run in the browser on sample data, each ending with how to use the real server for that job.
+- **Real servers** (`#/servers`), open to everyone from the first screen: five-step walkthroughs of a file server, a database server and a GitHub server. Small teaching versions that run in the browser on sample data, each ending with how to use the real server for that job.
 - **Code download:** the server and the client as small Python or Java projects on the official MCP SDKs. CI builds and runs them.
 
 Everything runs in the browser. The learner's server runs in a Web Worker. Progress is saved in browser storage.

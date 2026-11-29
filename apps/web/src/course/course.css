@@ -210,6 +210,10 @@ select.c-input { appearance: auto; }
 .course a.c-extra { flex: 1; display: flex; flex-direction: column; gap: 6px; background: #fff; border-radius: 18px; padding: 16px 18px; text-decoration: none; box-shadow: 0 4px 0 var(--c-line); font-size: 16px; line-height: 1.45; color: var(--c-text-2); }
 .course a.c-extra:hover { background: var(--c-soft); }
 .course a.c-extra strong { font-size: 18px; color: var(--c-primary); }
+.c-extra em { align-self: flex-start; margin-top: auto; font-style: normal; font-size: 13px; font-weight: 800; border-radius: 999px; padding: 3px 10px; background: #e0f4ea; color: #0f4d36; }
+.course a.c-extra.later { background: transparent; box-shadow: none; border: 3px dashed var(--c-line); }
+.course a.c-extra.later strong { color: var(--c-text-2); }
+.c-extra.later em { background: var(--c-soft); color: var(--c-muted); }
 .c-after { width: 100%; display: flex; flex-direction: column; gap: 14px; margin-top: 12px; text-align: left; }
 
 /* Real servers */
