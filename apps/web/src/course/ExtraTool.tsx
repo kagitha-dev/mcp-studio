@@ -25,7 +25,7 @@ export function ExtraTool() {
   const state = useStore(course, (s) => s);
   if (!clientUnlocked(state)) {
     return (
-      <Shell chapter={null}>
+      <Shell chapter={null} part="server">
         <section className="c-card">
           <div className="c-stack-s">
             <h1 className="c-title">Build your server first</h1>
@@ -44,7 +44,7 @@ export function ExtraTool() {
   const existing = index === null ? undefined : state.extraTools[index];
   if (existing?.kind || (index !== null && !existing) || (index === null && ownTools(state).length >= MAX_OWN_TOOLS)) {
     return (
-      <Shell chapter={null}>
+      <Shell chapter={null} part="server">
         <section className="c-card">
           <div className="c-stack-s">
             <h1 className="c-title">{index === null ? "That's plenty of tools for now" : "That tool isn't here"}</h1>
@@ -60,7 +60,7 @@ export function ExtraTool() {
     );
   }
   return (
-    <Shell chapter={null}>
+    <Shell chapter={null} part="server">
       <Editor key={index ?? "new"} state={state} index={index} start={existing ?? STARTER} />
     </Shell>
   );
