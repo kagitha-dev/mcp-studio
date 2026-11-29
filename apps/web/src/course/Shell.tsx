@@ -1,4 +1,6 @@
 import { useRef, type ReactNode } from "react";
+import { KagithaStrip } from "../kagitha/KagithaStrip";
+import { siteLink } from "../kagitha/links";
 import { useStore } from "../lib/store";
 import { CLIENT_DONE_STEP, DONE_STEP, HOST_DONE_STEP, allTools, clientUnlocked, course, hasWeather, hostUnlocked, type CourseState } from "./state";
 
@@ -12,7 +14,7 @@ const CHAPTERS = [
   { n: 3, name: "Host", href: "#/host" },
 ];
 
-/** The frame around every course screen: the wordmark, the big picture and the three chapters. Nothing else. */
+/** The frame around every course screen: the wordmark, the big picture and the three chapters above, the kagitha strip below. */
 export function Shell({ chapter, part, children }: { chapter: number | null; part?: Part; children: ReactNode }) {
   const clientOpen = useStore(course, clientUnlocked);
   const hostOpen = useStore(course, hostUnlocked);
@@ -20,7 +22,7 @@ export function Shell({ chapter, part, children }: { chapter: number | null; par
     <div className="course">
       <header className="c-header">
         <div className="c-brand">
-          <a className="c-wordmark" href="https://kagitha.com">
+          <a className="c-wordmark" href={siteLink("/", "header-wordmark")}>
             kagitha.
           </a>
           <a className="c-product" href="#/">
@@ -58,6 +60,7 @@ export function Shell({ chapter, part, children }: { chapter: number | null; par
         </ol>
       </header>
       <main className="c-main">{children}</main>
+      <KagithaStrip />
     </div>
   );
 }

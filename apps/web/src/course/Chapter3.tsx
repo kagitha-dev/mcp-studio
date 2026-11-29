@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { VideoCards } from "../kagitha/VideoCards";
 import { useStore } from "../lib/store";
 import { errorOf, resultOf } from "../runtime/runtime";
 import { Answer, ToolCard } from "./Chapter2";
@@ -561,6 +562,7 @@ function Done({ state }: { state: CourseState }) {
         </div>
         <ExtrasList state={state} />
       </div>
+      <VideoCards title="Keep going on video" hint="You built all three pieces here. See the same ideas explained, then built in real Java code." />
       <div className="c-nav">
         <button type="button" className="c-btn c-btn-quiet c-btn-outline" onClick={() => goToHost(1)}>
           Go through chapter 3 again

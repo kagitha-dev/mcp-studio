@@ -1,3 +1,4 @@
+import { VideoCards } from "../kagitha/VideoCards";
 import { useStore } from "../lib/store";
 import { ExtrasList } from "./Extras";
 import { AppBubble, Messenger, Shell, Toolbox } from "./Shell";
@@ -70,6 +71,9 @@ export function Welcome() {
             {!finished && <p className="c-hint">Know MCP already? Real servers are open now. The other three build on the server you make in chapter 1.</p>}
           </div>
           <ExtrasList state={state} />
+        </div>
+        <div className="c-after">
+          <VideoCards title="Prefer to watch?" hint="The same ideas on video, from the kagitha YouTube channel." />
         </div>
       </div>
     </Shell>
