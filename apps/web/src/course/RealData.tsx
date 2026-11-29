@@ -13,7 +13,7 @@ export function RealData() {
   const state = useStore(course, (s) => s);
   if (!clientUnlocked(state)) {
     return (
-      <Shell chapter={null}>
+      <Shell chapter={null} part="service">
         <section className="c-card">
           <div className="c-stack-s">
             <h1 className="c-title">Build your server first</h1>
@@ -32,13 +32,13 @@ export function RealData() {
   const step = state.dataStep >= DATA_DONE_STEP && !hasWeather(state) ? 1 : state.dataStep;
   if (step >= DATA_DONE_STEP) {
     return (
-      <Shell chapter={null}>
+      <Shell chapter={null} part="service">
         <Done state={state} />
       </Shell>
     );
   }
   return (
-    <Shell chapter={null}>
+    <Shell chapter={null} part="service">
       <Progress step={step} total={DATA_STEPS} label={state.serverName} />
       {step === 1 && <WhyStep state={state} />}
       {step === 2 && <AddStep state={state} />}

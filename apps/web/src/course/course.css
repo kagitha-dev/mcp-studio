@@ -212,4 +212,38 @@ select.c-input { appearance: auto; }
 .course a.c-extra strong { font-size: 18px; color: var(--c-primary); }
 .c-after { width: 100%; display: flex; flex-direction: column; gap: 14px; margin-top: 12px; text-align: left; }
 
+/* The big picture: a map of how MCP fits together, opened from the header */
+.course .c-mapbtn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--c-sun); color: var(--c-text); font: 800 14px Nunito, system-ui, sans-serif; box-shadow: 0 3px 0 #d9a51f; }
+.course .c-mapbtn:hover { background: #ffd666; }
+.course .c-mapbtn:active { transform: translateY(2px); box-shadow: 0 1px 0 #d9a51f; }
+.c-map { width: min(860px, calc(100% - 24px)); max-height: calc(100% - 24px); margin: auto; padding: 0; border: 0; border-radius: 28px; background: var(--c-card); color: var(--c-text); font-family: Nunito, system-ui, sans-serif; font-weight: 500; overflow-y: auto; }
+.c-map::backdrop { background: rgba(27, 29, 58, 0.6); }
+.c-map-body { display: flex; flex-direction: column; gap: 24px; padding: clamp(20px, 4vw, 36px); }
+.c-map-here { margin: 0; align-self: flex-start; background: #fff3c4; border-radius: 14px; padding: 10px 16px; font-size: 17px; font-weight: 600; }
+.c-map-row { display: flex; align-items: center; justify-content: center; gap: 6px; background: var(--c-ground); border-radius: 20px; padding: 30px 14px 20px; }
+.c-map-node { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; border: 3px solid transparent; border-radius: 18px; padding: 16px 6px 10px; }
+.c-map-node strong { font-size: 15px; overflow-wrap: anywhere; }
+.c-map-node span:not(.c-map-badge) { font-size: 13px; font-weight: 600; color: var(--c-muted); overflow-wrap: anywhere; }
+.c-map-host { position: relative; flex: 2.2 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; border: 3px dashed #8a90c4; border-radius: 20px; padding: 16px 6px 8px; background: #fff; }
+.c-map-inside { display: flex; gap: 4px; margin-top: 14px; }
+.c-map-arrow { flex: none; }
+.c-map-badge { position: absolute; top: -13px; left: 50%; transform: translateX(-50%); white-space: nowrap; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 800; background: var(--c-soft); color: var(--c-muted); }
+.c-map-badge.now { background: var(--c-sun); color: var(--c-text); }
+.c-map-badge.done { background: #e0f4ea; color: #0f4d36; }
+.c-map-node.now, .c-map-host.now { border: 3px solid var(--c-text); background: #fff3c4; box-shadow: 0 4px 0 var(--c-text); }
+.c-map-node.later > svg, .c-map-node.later > strong, .c-map-node.later > span:not(.c-map-badge) { opacity: 0.45; }
+.c-map-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.c-map-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; background: var(--c-ground); border-radius: 16px; padding: 12px 16px; font-size: 16px; line-height: 1.45; color: var(--c-text-2); }
+.c-map-list li.now { background: #fff3c4; }
+.c-map-list li > div { flex: 1 1 260px; }
+.c-map-list strong { font-size: 17px; }
+.c-map-list a, .c-map-list em { font-style: normal; font-size: 14px; font-weight: 800; white-space: nowrap; }
+.c-map-list em { color: var(--c-muted); }
+@media (max-width: 640px) {
+  .c-map-row { flex-direction: column; gap: 10px; }
+  .c-map-row > .c-map-node, .c-map-row > .c-map-host { flex: none; align-self: stretch; }
+  .c-map-arrow { transform: rotate(90deg); }
+  .c-mapbtn { order: 3; }
+}
+
 @media (prefers-reduced-motion: reduce) { .course * { transition: none !important; } }

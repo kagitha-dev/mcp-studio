@@ -59,7 +59,7 @@ export function Connect() {
 
   if (!clientUnlocked(state)) {
     return (
-      <Shell chapter={null}>
+      <Shell chapter={null} part="host">
         <section className="c-card">
           <div className="c-stack-s">
             <h1 className="c-title">Build your server first</h1>
@@ -76,7 +76,7 @@ export function Connect() {
   }
 
   return (
-    <Shell chapter={null}>
+    <Shell chapter={null} part="host">
       <Progress step={step} total={3} label={state.serverName} />
       {step === 1 && (
         <StepCard

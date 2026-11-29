@@ -1,6 +1,10 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { useStore } from "../lib/store";
-import { clientUnlocked, course, hostUnlocked } from "./state";
+import { CLIENT_DONE_STEP, DONE_STEP, HOST_DONE_STEP, allTools, clientUnlocked, course, hasWeather, hostUnlocked, type CourseState } from "./state";
+
+/** The pieces of MCP a screen can be about. The big picture marks the one being built. */
+export type Part = "server" | "client" | "host" | "service";
+const PART_OF_CHAPTER: Record<number, Part> = { 1: "server", 2: "client", 3: "host" };
 
 const CHAPTERS = [
   { n: 1, name: "Server", href: "#/learn" },
@@ -8,8 +12,8 @@ const CHAPTERS = [
   { n: 3, name: "Host", href: "#/host" },
 ];
 
-/** The frame around every course screen: the wordmark and the three chapters. Nothing else. */
-export function Shell({ chapter, children }: { chapter: number | null; children: ReactNode }) {
+/** The frame around every course screen: the wordmark, the big picture and the three chapters. Nothing else. */
+export function Shell({ chapter, part, children }: { chapter: number | null; part?: Part; children: ReactNode }) {
   const clientOpen = useStore(course, clientUnlocked);
   const hostOpen = useStore(course, hostUnlocked);
   return (
@@ -22,6 +26,7 @@ export function Shell({ chapter, children }: { chapter: number | null; children:
           <a className="c-product" href="#/">
             MCP Studio
           </a>
+          <BigPicture part={part ?? (chapter ? PART_OF_CHAPTER[chapter] : undefined)} />
         </div>
         <ol className="c-chapters" aria-label="Chapters">
           {CHAPTERS.map((item) => {
@@ -54,6 +59,133 @@ export function Shell({ chapter, children }: { chapter: number | null; children:
       </header>
       <main className="c-main">{children}</main>
     </div>
+  );
+}
+
+type Status = "now" | "done" | "later";
+
+/** A button that is always in the header. It opens a map of how MCP fits together and marks the piece being built. */
+function BigPicture({ part }: { part?: Part }) {
+  const state = useStore(course, (s) => s);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const close = () => dialog.current?.close();
+
+  const serverDone = state.step >= DONE_STEP;
+  const clientDone = serverDone && state.clientStep >= CLIENT_DONE_STEP;
+  const hostDone = clientDone && state.hostStep >= HOST_DONE_STEP;
+  const status = (piece: Part, done: boolean): Status => (part === piece ? "now" : done ? "done" : "later");
+  const pieces: { id: Part; word: string; about: string; when: string; href: string; open: boolean; status: Status; name?: string }[] = [
+    { id: "server", word: "Server", about: "Offers tools and does the work when asked.", when: "Chapter 1", href: "#/learn", open: true, status: status("server", serverDone), name: state.serverName },
+    { id: "client", word: "Client", about: "Carries messages between the AI app and a server.", when: "Chapter 2", href: "#/client", open: clientUnlocked(state), status: status("client", clientDone), name: state.clientName },
+    { id: "host", word: "Host", about: "The AI app a person uses. It holds the model, which decides, and the client.", when: "Chapter 3", href: "#/host", open: hostUnlocked(state), status: status("host", hostDone), name: state.hostName },
+    { id: "service", word: "Outside service", about: "Where a tool can go to fetch real data, such as today's weather.", when: "An extra, after chapter 1", href: "#/data", open: serverDone, status: status("service", hasWeather(state)) },
+  ];
+  const of = (id: Part) => pieces.find((piece) => piece.id === id)!;
+  const current = part ? of(part) : undefined;
+  // A piece shows the learner's own name for it once they have started on it.
+  const label = (id: Part) => (of(id).status !== "later" && of(id).name ? of(id).name! : of(id).word);
+
+  return (
+    <>
+      <button type="button" className="c-mapbtn" onClick={() => dialog.current?.showModal()}>
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+          <rect x="1" y="6" width="5" height="6" rx="1.5" fill="currentColor" />
+          <rect x="12" y="6" width="5" height="6" rx="1.5" fill="currentColor" />
+          <path d="M6 9h6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeDasharray="1 3" />
+        </svg>
+        The big picture
+      </button>
+      <dialog ref={dialog} className="c-map" aria-labelledby="map-title" onClick={(event) => event.target === dialog.current && close()}>
+        <div className="c-map-body">
+          <div className="c-stack-s">
+            <h2 id="map-title" className="c-title">
+              The big picture
+            </h2>
+            <p className="c-lead">A person asks an AI app for something. The app passes the job along to a helper, and the answer comes back the same way. That is all of MCP.</p>
+            <p className="c-map-here">
+              {current ? (
+                <>
+                  Right now you are building: <strong>{current.id === "service" ? "a tool that asks an outside service" : `the ${current.word.toLowerCase()}`}</strong>
+                </>
+              ) : (
+                <>You build these pieces one at a time, in three chapters.</>
+              )}
+            </p>
+          </div>
+
+          <div className="c-map-row" role="img" aria-label="A person types into the host. Inside the host, the model decides and the client carries the message to the server. The server can ask an outside service.">
+            <MapNode icon={<Person size={48} />} title="A person" note="Types a request" />
+            <MapArrow />
+            <div className={`c-map-host ${of("host").status}`}>
+              <Badge piece={of("host")} />
+              <span className="c-hostbox-label">{of("host").status === "later" ? "The AI app (the host)" : `${state.hostName} (the host)`}</span>
+              <div className="c-map-inside">
+                <MapNode icon={<Model size={44} />} title="Model" note="Decides" />
+                <MapNode icon={<Messenger size={44} />} title={label("client")} note="Carries" piece={of("client")} />
+              </div>
+            </div>
+            <MapArrow />
+            <MapNode icon={<Toolbox size={48} />} title={label("server")} note={serverLine(state, of("server").status)} piece={of("server")} />
+            <MapArrow />
+            <MapNode icon={<Cloud size={48} />} title="Outside service" note="Has real data" piece={of("service")} />
+          </div>
+
+          <ul className="c-map-list">
+            {pieces.map((piece) => (
+              <li key={piece.id} className={piece.status === "now" ? "now" : undefined}>
+                <div className="c-stack-xs">
+                  <strong>{piece.word}</strong>
+                  <span>{piece.about}</span>
+                </div>
+                {piece.open ? (
+                  <a href={piece.href} onClick={close}>
+                    {piece.status === "now" ? "You are here" : piece.status === "done" ? `Built · ${piece.when}` : piece.when}
+                  </a>
+                ) : (
+                  <em>{piece.when}</em>
+                )}
+              </li>
+            ))}
+          </ul>
+
+          <div className="c-nav">
+            <button type="button" className="c-btn c-btn-primary" onClick={close} autoFocus>
+              Back to building
+            </button>
+          </div>
+        </div>
+      </dialog>
+    </>
+  );
+}
+
+function serverLine(state: CourseState, status: Status): string {
+  if (status === "later") return "Does the job";
+  const tools = allTools(state);
+  return tools.length === 1 ? `Tool: ${tools[0]!.name}` : `${tools.length} tools`;
+}
+
+function Badge({ piece }: { piece: { status: Status; when: string } }) {
+  return <span className={`c-map-badge ${piece.status}`}>{piece.status === "now" ? "Building now" : piece.status === "done" ? "Built" : piece.when.replace(/^An extra.*/, "Extra")}</span>;
+}
+
+function MapNode({ icon, title, note, piece }: { icon: ReactNode; title: string; note: string; piece?: { status: Status; when: string } }) {
+  return (
+    <div className={piece ? `c-map-node ${piece.status}` : "c-map-node"}>
+      {piece && <Badge piece={piece} />}
+      {icon}
+      <strong>{title}</strong>
+      <span>{note}</span>
+    </div>
+  );
+}
+
+function MapArrow() {
+  return (
+    <svg className="c-map-arrow" width="28" height="20" viewBox="0 0 28 20" fill="none" aria-hidden="true">
+      <path d="M2 6h20M18 2l5 4-5 4" stroke="#1B1D3A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M26 14H6M10 10l-5 4 5 4" stroke="#8A90C4" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 
