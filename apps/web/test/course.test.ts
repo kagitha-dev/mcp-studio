@@ -354,3 +354,12 @@ describe("real servers", () => {
     expect(resultOf(wipe)?.content[0].text).toMatch(/read-only/);
   });
 });
+
+describe("links back to kagitha", () => {
+  it("tags links to the main site with this lab as the source, and keeps the anchor last", async () => {
+    const { siteLink, VIDEOS, watchLink } = await import("../src/kagitha/links");
+    expect(siteLink("/lab", "strip-labs")).toBe("https://kagitha.com/lab?utm_source=mcp-studio&utm_medium=lab&utm_content=strip-labs");
+    expect(siteLink("/", "strip-newsletter", "#subscribe").endsWith("utm_content=strip-newsletter#subscribe")).toBe(true);
+    for (const video of VIDEOS) expect(watchLink(video)).toMatch(/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/);
+  });
+});
