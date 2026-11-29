@@ -32,7 +32,7 @@ Then open http://localhost:5173/. `npm test` and `npm run typecheck` run the che
 ```
 apps/
   web/        The course: React + Vite, the learner's server runs in a Web Worker
-              src/course/ is the course; the first studio UI is still at #/studio, unlinked
+              src/course/ holds the chapters and the extras
 packages/
   core/       Project file schema + 2026-07-28 interpreter, shared by browser and hosted runtime
 docs/
@@ -69,21 +69,14 @@ What it implements:
 - Input validation (JSON Schema 2020-12) returned as tool errors the model can read; output-schema checks on structured content
 - Actions: **template**, **HTTP** (URL policy, timeout, size cap), **SQL** (bound parameters, read-only by default), **file** (path-escape protection), **script** (host sandbox)
 
-## The studio (`apps/web`)
+## The course (`apps/web`)
 
-- **Landing** asks where you're starting from: new to MCP (full guidance), know the theory (starts at step 3, coach collapsed), or built on the old spec (a "what changed" lens comparing the handshake-and-session model with today's self-contained requests).
-- **The stage** is always on screen: Host ↔ Client ↔ your server, with each message animated across it and a wire log underneath. Click any row to open it in the inspector.
-- **Journey steps 1-4:** use a tool through a scripted AI app; be the model and choose from names and descriptions only; build a first tool with a live definition and a description linter; write the response (text, structured output with an inferred `outputSchema`, error cases) and try it.
-- **Tester:** a form generated from each tool's input schema; every run is a real `tools/call`.
-- **Inspector:** a timeline of every message with its three layers (HTTP headers, per-request `_meta`, JSON-RPC body), a plain-English note, likely cause and fix for errors, and a break-it round that sends deliberately wrong requests.
-- **Palette (step 5):** four annotated blueprints, each with a run → watch → extend → fix walkthrough and a scripted chat connected to your server:
-  - *Hello world*: tools vs resources vs prompts.
-  - *Database*: a sample shop in SQLite (WebAssembly) with `list_tables`, `describe_table`, read-only `run_query`, the schema as a resource; extend with `top_customers`, then fix a "run any SQL" tool that can delete.
-  - *File server*: sample files or a real folder you grant (read-only); path-escape break-it.
-  - *GitHub*: `search_repos`, `list_issues`, `create_issue` on the public API, with replies shaped for the model and your own token kept in the tab, sent as a header only.
-- **Coach:** after each action: what you did, what crossed the wire, and why.
+- **Three chapters**, one small step per screen: build a server (`#/learn`), build a client (`#/client`), build a host (`#/host`). Every step sends real 2026-07-28 messages to the learner's own server.
+- **The big picture:** a button in the header opens a map of how the pieces fit together, and marks the one being built.
+- **Extras**, open once chapter 1 is done: add another tool (`#/tool`), a tool that fetches live weather (`#/data`), and a guide to using the server in a real AI app (`#/connect`).
+- **Code download:** the server and the client as small Python or Java projects on the official MCP SDKs. CI builds and runs them.
 
-Everything runs in the browser. The learner's server runs in a Web Worker; JavaScript actions run in a separate sandboxed worker with a 3 s limit. Projects are saved in browser storage and can be downloaded as a project file.
+Everything runs in the browser. The learner's server runs in a Web Worker. Progress is saved in browser storage.
 
 Deploys to Vercel as a static site (`vercel.json` at the repo root).
 
@@ -91,7 +84,7 @@ Deploys to Vercel as a static site (`vercel.json` at the repo root).
 
 ```bash
 npm install
-npm run dev -w @mcp-studio/web   # studio at http://localhost:5173
+npm run dev -w @mcp-studio/web   # the course at http://localhost:5173
 npm test         # vitest
 npm run typecheck
 npm run build
