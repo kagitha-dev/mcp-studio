@@ -5,6 +5,7 @@ import { Answer, ToolCard } from "./Chapter2";
 import { sendAsClient, toolsSeen, type ToolSeen } from "./client";
 import { AppBubble, Arrow, Messenger, Model, Person, Shell, Toolbox } from "./Shell";
 import { CHAPTER_3_STEPS, course, goToHost, HOST_DONE_STEP, hostProblem, hostUnlocked, startOver, update, type CourseState } from "./state";
+import { ExtrasList } from "./Extras";
 import { Progress, StartOver, StepCard } from "./ui";
 
 export function Chapter3() {
@@ -62,20 +63,26 @@ function Step({ state, title, lead, next, children }: { state: CourseState; titl
   );
 }
 
-/** The learner's tool as a client sees it: fetched with a real tools/list. */
-function useTool(state: CourseState): ToolSeen | null {
-  const [tool, setTool] = useState<ToolSeen | null>(null);
+/** The learner's tools as a client sees them: fetched with a real tools/list. */
+function useTools(state: CourseState): ToolSeen[] | null {
+  const [tools, setTools] = useState<ToolSeen[] | null>(null);
   useEffect(() => {
     let live = true;
     sendAsClient(state, "tools/list")
-      .then((exchange) => live && setTool(toolsSeen(resultOf(exchange))[0] ?? null))
-      .catch(() => live && setTool(null));
+      .then((exchange) => live && setTools(toolsSeen(resultOf(exchange))))
+      .catch(() => live && setTools(null));
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  return tool;
+  return tools;
+}
+
+/** The first tool, the one the learner wrote their request for. */
+function useTool(state: CourseState): ToolSeen | null {
+  const tools = useTools(state);
+  return tools?.find((tool) => tool.name === state.toolName) ?? tools?.[0] ?? null;
 }
 
 function Said({ who, icon, children, out }: { who: string; icon: ReactNode; children: ReactNode; out?: boolean }) {
@@ -224,23 +231,34 @@ function AskStep({ state }: { state: CourseState }) {
   );
 }
 
-type Choice = "tool" | "alone";
+/** What the model can do with a request: use one of the tools, by name, or answer without one. */
+const ALONE = "";
 
 function ChooseStep({ state }: { state: CourseState }) {
-  const tool = useTool(state);
-  const name = tool?.name ?? state.toolName;
-  const rounds: { ask: string; right: Choice; good: string; bad: string }[] = [
+  const tools = useTools(state);
+  const name = state.toolName;
+  const several = (tools?.length ?? 1) > 1;
+  const rounds: { ask: string; right: string; good: string; bad: string }[] = [
     {
       ask: state.ask,
-      right: "tool",
+      right: name,
       good: `Right. The request matches what the description of ${name} says it does, so the model reaches for it.`,
-      bad: `Look again at the description of ${name}. You wrote this request for it, so a model that reads the description would use the tool.`,
+      bad: `Look again at the description of ${name}. You wrote this request for it, so a model that reads the descriptions would use that tool.`,
     },
+    // One round for each tool added after chapter 1, so the choice between tools is a real one.
+    ...state.extraTools
+      .filter((tool) => tool.ask.trim())
+      .map((tool) => ({
+        ask: tool.ask,
+        right: tool.name,
+        good: `Right. This time ${tool.name} is the one whose description fits. The model picked between your tools by reading what each one says it does.`,
+        bad: `Read the descriptions again. One of them says it is for exactly this, and it is ${tool.name}.`,
+      })),
     {
       ask: "What is 2 + 2?",
-      right: "alone",
+      right: ALONE,
       good: "Right. No tool fits, so the model just answers. Tools are there when needed, not for everything.",
-      bad: `${name} can't do sums. Its description says what it's for, and this isn't it. A model would answer on its own.`,
+      bad: several ? "None of your tools can do sums. Their descriptions say what they are for, and this isn't it. A model would answer on its own." : `${name} can't do sums. Its description says what it's for, and this isn't it. A model would answer on its own.`,
     },
   ];
   const [round, setRound] = useState(0);
@@ -248,7 +266,7 @@ function ChooseStep({ state }: { state: CourseState }) {
   const current = rounds[Math.min(round, rounds.length - 1)]!;
   const finished = round >= rounds.length;
 
-  const choose = (choice: Choice) => {
+  const choose = (choice: string) => {
     const ok = choice === current.right;
     setVerdict({ ok, text: ok ? current.good : current.bad });
     if (ok && round === rounds.length - 1) update({ hostChose: true });
@@ -274,14 +292,16 @@ function ChooseStep({ state }: { state: CourseState }) {
             {current.ask}
           </Said>
           <div className="c-preview">
-            <span className="c-hint">The tools you can see:</span>
-            {tool ? <ToolCard tool={tool} /> : <span className="c-hint">Loading…</span>}
+            <span className="c-hint">{several ? "The tools you can see:" : "The tool you can see:"}</span>
+            {tools ? tools.map((tool) => <ToolCard key={tool.name} tool={tool} />) : <span className="c-hint">Loading…</span>}
           </div>
           <div className="c-choices" role="group" aria-label="What should the model do?">
-            <button type="button" className="c-choice" disabled={verdict?.ok} onClick={() => choose("tool")}>
-              Use <strong>{name}</strong>
-            </button>
-            <button type="button" className="c-choice" disabled={verdict?.ok} onClick={() => choose("alone")}>
+            {(tools ?? []).map((tool) => (
+              <button key={tool.name} type="button" className="c-choice" disabled={verdict?.ok} onClick={() => choose(tool.name)}>
+                Use <strong>{tool.name}</strong>
+              </button>
+            ))}
+            <button type="button" className="c-choice" disabled={verdict?.ok} onClick={() => choose(ALONE)}>
               Answer on my own
             </button>
           </div>
@@ -298,7 +318,7 @@ function ChooseStep({ state }: { state: CourseState }) {
           <>
             <p className="c-win">You chose the way a model does.</p>
             <p className="c-note">
-              <strong>Worth remembering:</strong> the description you wrote in chapter 1 is the only thing the model had to go on. A vague description means a tool that never gets used, or gets used at the wrong time.
+              <strong>Worth remembering:</strong> the {several ? "descriptions were" : "description you wrote in chapter 1 is"} the only thing the model had to go on. A vague description means a tool that never gets used, or gets used at the wrong time.
             </p>
           </>
         )}
@@ -537,17 +557,9 @@ function Done({ state }: { state: CourseState }) {
       <div className="c-takehome">
         <div className="c-stack-xs">
           <h2 className="c-subtitle">What you can do now</h2>
-          <p className="c-hint">Your server is real. Download it as Python or Java code from the end of chapter 1 and run it on your computer.</p>
+          <p className="c-hint">Your server is real. Take it further with any of these. Each one adds to what you built.</p>
         </div>
-        <div className="c-nav">
-          <a className="c-btn c-btn-run" href="#/learn">
-            Get my server's code
-          </a>
-        </div>
-      </div>
-      <div className="c-next">
-        <strong>More is on the way</strong>
-        <span>Connecting your server to a real AI app, and bigger example servers to take apart. Coming soon.</span>
+        <ExtrasList />
       </div>
       <div className="c-nav">
         <button type="button" className="c-btn c-btn-quiet c-btn-outline" onClick={() => goToHost(1)}>

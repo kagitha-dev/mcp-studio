@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, course-rebuild]
+    branches: [main]
   pull_request:
 
 jobs:

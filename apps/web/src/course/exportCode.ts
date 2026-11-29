@@ -3,7 +3,7 @@
  * MCP SDK: Python or Java. Pure functions, so tests and CI can build the
  * generated projects for real.
  */
-import type { CourseInput, CourseState } from "./state";
+import { allTools, hasWeather, WEATHER, type CourseInput, type CourseState, type CourseTool } from "./state";
 
 export type Language = "python" | "java";
 /** Which piece the learner is taking home. */
@@ -39,8 +39,10 @@ type Part = { text: string } | { input: CourseInput; filter?: string };
 
 const TOKEN = /\{\{\s*([^{}]+?)\s*\}\}/g;
 
+type Replying = Pick<CourseTool, "reply" | "inputs">;
+
 /** Splits the reply into plain text and the inputs dropped into it. */
-export function replyParts(state: CourseState): Part[] {
+export function replyParts(state: Replying): Part[] {
   const parts: Part[] = [];
   let last = 0;
   for (const match of state.reply.matchAll(TOKEN)) {
@@ -68,7 +70,7 @@ function pythonValue(part: { input: CourseInput; filter?: string }): string {
   return base;
 }
 
-function pythonReply(state: CourseState): string {
+function pythonReply(state: Replying): string {
   const parts = replyParts(state);
   if (parts.length === 0) return '""';
   const simple = parts.every((part) => ("text" in part ? !/["\\{}\n\r]/.test(part.text) : !part.filter));
@@ -79,23 +81,68 @@ function pythonReply(state: CourseState): string {
   return parts.map((part) => ("text" in part ? quote(part.text) : pythonValue(part))).join(" + ");
 }
 
-function pythonServer(state: CourseState): string {
-  const params = state.inputs.map((input) => `${input.name}: ${input.type === "number" ? "float" : "str"}`).join(", ");
-  return `"""${state.serverName}: an MCP server, built in MCP Studio."""
+function pythonTool(tool: CourseTool): string {
+  const params = tool.inputs.map((input) => `${input.name}: ${input.type === "number" ? "float" : "str"}`).join(", ");
+  if (tool.kind === "weather") {
+    return `# A tool that fetches real data: it asks a weather service on the internet.
+@mcp.tool(description=${quote(tool.description.trim())})
+def ${tool.name}(city: str) -> str:
+    try:
+        # First ask where the city is.
+        places = _ask("${WEATHER.findPlace}", name=city, count=1).get("results")
+        if not places:
+            return f"I couldn't find a place called {city}."
+        # Then ask for the weather there.
+        now = _ask(
+            "${WEATHER.forecast}",
+            latitude=places[0]["latitude"],
+            longitude=places[0]["longitude"],
+            current="temperature_2m,wind_speed_10m",
+        )["current"]
+    except OSError as error:
+        return f"The weather service could not be reached: {error}"
+    return f"It is {now['temperature_2m']}°C in {city} right now, with wind at {now['wind_speed_10m']} km/h."
+`;
+  }
+  return `@mcp.tool(description=${quote(tool.description.trim())})
+def ${tool.name}(${params}) -> str:
+    # The result: what the tool sends back.
+    return ${pythonReply(tool)}
+`;
+}
 
+function pythonServer(state: CourseState): string {
+  const weather = hasWeather(state);
+  const tools = allTools(state);
+  return `"""${state.serverName}: an MCP server, built in MCP Studio."""
+${
+  weather
+    ? `
+import json
+from urllib.parse import urlencode
+from urllib.request import urlopen
+`
+    : ""
+}
 from mcp.server import MCPServer
 
 # The server: a helper that gives AI apps new abilities.
 mcp = MCPServer(${quote(state.serverName)}, version="0.1.0")
+${
+  weather
+    ? `
 
+def _ask(url: str, **params) -> dict:
+    """Asks a web service a question and reads its JSON answer."""
+    with urlopen(f"{url}?{urlencode(params)}", timeout=10) as reply:
+        return json.load(reply)
+`
+    : ""
+}
 
 # A tool: one job the server can do. The description is what the AI reads
 # to decide when to use it. The function's parameters are the tool's inputs.
-@mcp.tool(description=${quote(state.toolDescription.trim())})
-def ${state.toolName}(${params}) -> str:
-    # The result: what the tool sends back.
-    return ${pythonReply(state)}
-
+${tools.map(pythonTool).join("\n\n")}
 
 if __name__ == "__main__":
     # Serves MCP at http://127.0.0.1:${PORT}/mcp
@@ -103,10 +150,47 @@ if __name__ == "__main__":
 `;
 }
 
+/** "one tool, `greet`" or "3 tools: `greet`, `add` and `get_weather`". */
+function toolList(state: CourseState): string {
+  const names = allTools(state).map((tool) => `\`${tool.name}\``);
+  if (names.length === 1) return `one tool, ${names[0]}`;
+  return `${names.length} tools: ${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
+/** How to plug the running server into real AI apps. The same in both READMEs. */
+function useIt(state: CourseState): string {
+  const url = `http://127.0.0.1:${PORT}/mcp`;
+  return `## Use it in a real AI app
+
+Keep the server running, then add its address to an AI app on the same computer.
+
+**Claude Code**, in a terminal:
+
+\`\`\`
+claude mcp add --transport http ${state.serverName} ${url}
+\`\`\`
+
+**VS Code** (GitHub Copilot), in a file called \`.vscode/mcp.json\` in your project:
+
+\`\`\`json
+{ "servers": { ${quote(state.serverName)}: { "type": "http", "url": "${url}" } } }
+\`\`\`
+
+**Cursor**, in a file called \`.cursor/mcp.json\` in your project:
+
+\`\`\`json
+{ "mcpServers": { ${quote(state.serverName)}: { "url": "${url}" } } }
+\`\`\`
+
+Then ask the app something your tool can help with. It will find your tools by itself.
+Step-by-step help: https://mcp.kagitha.com/#/connect
+${hasWeather(state) ? "\nWeather data comes from Open-Meteo (https://open-meteo.com), free and with no sign-up.\n" : ""}`;
+}
+
 function pythonReadme(state: CourseState): string {
   return `# ${state.serverName}
 
-An MCP server with one tool, \`${state.toolName}\`, built in MCP Studio.
+An MCP server with ${toolList(state)}, built in MCP Studio.
 It uses the official MCP Python SDK.
 
 ## Run it
@@ -122,11 +206,7 @@ python server.py
 
 Your server is now running at \`http://127.0.0.1:${PORT}/mcp\`.
 
-## Use it
-
-Add that address as an MCP server (sometimes called a connector) in an AI app
-that runs on the same computer. The app will find your \`${state.toolName}\` tool by itself.
-
+${useIt(state)}
 ## Change it
 
 Everything is in \`server.py\`. Add another function with \`@mcp.tool(...)\` above it
@@ -144,14 +224,14 @@ function javaValue(part: { input: CourseInput; filter?: string }): string {
   return base;
 }
 
-function javaReply(state: CourseState): string {
+function javaReply(state: Replying): string {
   const parts = replyParts(state);
   if (parts.length === 0) return '""';
   const joined = parts.map((part) => ("text" in part ? quote(part.text) : javaValue(part))).join(" + ");
   return "text" in parts[0]! ? joined : `"" + ${joined}`;
 }
 
-function javaSchema(state: CourseState): string {
+function javaSchema(state: Pick<CourseTool, "inputs">): string {
   const pad = "                    ";
   const properties = state.inputs
     .map((input) => {
@@ -166,12 +246,76 @@ ${pad}    "properties", Map.of(${properties ? `\n${properties}` : ""}),
 ${pad}    "required", List.of(${required}))`;
 }
 
+function javaTool(tool: CourseTool): string {
+  const reply = tool.kind === "weather" ? `weather(text(request.arguments().get("city")))` : javaReply(tool);
+  return `        // ${tool.kind === "weather" ? "A tool that fetches real data: it asks a weather service on the internet." : "The description is what the AI reads to decide when to use the tool."}
+        private final McpSyncTool ${tool.name} = McpSyncTool.of(
+            Tool.builder(${quote(tool.name)}, ${javaSchema(tool)})
+                .description(${quote(tool.description.trim())})
+                .build(),
+            // The result: what the tool sends back.
+            (ctx, request) -> McpSyncResponse.result(CallToolResult.builder()
+                .addContent(TextContent.builder(${reply}).build())
+                .build()));
+`;
+}
+
+const JAVA_WEATHER = `
+    /** Asks a weather service on the internet for the weather in a city. */
+    static String weather(String city) {
+        try {
+            HttpClient http = HttpClient.newHttpClient();
+            // First ask where the city is.
+            String place = get(http, "${WEATHER.findPlace}?count=1&name=" + URLEncoder.encode(city, StandardCharsets.UTF_8));
+            String latitude = number(place, "latitude");
+            String longitude = number(place, "longitude");
+            if (latitude == null || longitude == null) {
+                return "I couldn't find a place called " + city + ".";
+            }
+            // Then ask for the weather there.
+            String now = get(http, "${WEATHER.forecast}?current=temperature_2m,wind_speed_10m&latitude=" + latitude + "&longitude=" + longitude);
+            return "It is " + number(now, "temperature_2m") + "°C in " + city + " right now, with wind at " + number(now, "wind_speed_10m") + " km/h.";
+        } catch (Exception error) {
+            return "The weather service could not be reached: " + error.getMessage();
+        }
+    }
+
+    /** Fetches a web address and returns what it answers. */
+    static String get(HttpClient http, String url) throws Exception {
+        return http.send(HttpRequest.newBuilder(URI.create(url)).build(), HttpResponse.BodyHandlers.ofString()).body();
+    }
+
+    /** Picks one number out of a JSON answer. A bigger project would use a JSON library. */
+    static String number(String json, String name) {
+        Matcher match = Pattern.compile("\\"" + name + "\\"\\\\s*:\\\\s*(-?[0-9.]+)").matcher(json);
+        return match.find() ? match.group(1) : null;
+    }
+`;
+
 function javaMain(state: CourseState): string {
+  const weather = hasWeather(state);
+  const tools = allTools(state);
   return `package studio;
 
-import java.util.List;
+${
+  weather
+    ? `import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+`
+    : ""
+}import java.util.List;
 import java.util.Map;
-
+${
+  weather
+    ? `import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+`
+    : ""
+}
 import io.modelcontextprotocol.modern.McpSchema.CallToolResult;
 import io.modelcontextprotocol.modern.McpSchema.Implementation;
 import io.modelcontextprotocol.modern.McpSchema.TextContent;
@@ -218,28 +362,19 @@ public class Main {
         jetty.join();
     }
 
-    /** The tools this server offers. */
+    /** The tools this server offers. A tool is one job the server can do. */
     static class Tools implements McpSyncToolRepository {
 
-        // A tool: one job the server can do. The description is what the AI
-        // reads to decide when to use it. The schema lists the tool's inputs.
-        private final McpSyncTool ${state.toolName} = McpSyncTool.of(
-            Tool.builder(${quote(state.toolName)}, ${javaSchema(state)})
-                .description(${quote(state.toolDescription.trim())})
-                .build(),
-            // The result: what the tool sends back.
-            (ctx, request) -> McpSyncResponse.result(CallToolResult.builder()
-                .addContent(TextContent.builder(${javaReply(state)}).build())
-                .build()));
-
+${tools.map(javaTool).join("\n")}
         @Override
         public ToolsPage list(McpRequestContext ctx, String cursor) {
-            return ToolsPage.of(List.of(this.${state.toolName}.definition()));
+            return ToolsPage.of(List.of(${tools.map((tool) => `this.${tool.name}.definition()`).join(", ")}));
         }
 
         @Override
         public McpSyncTool find(McpRequestContext ctx, String name) {
-            return ${quote(state.toolName)}.equals(name) ? this.${state.toolName} : null;
+${tools.map((tool) => `            if (${quote(tool.name)}.equals(name)) return this.${tool.name};`).join("\n")}
+            return null;
         }
     }
 
@@ -250,7 +385,7 @@ public class Main {
         }
         return String.valueOf(value);
     }
-}
+${weather ? JAVA_WEATHER : ""}}
 `;
 }
 
@@ -305,7 +440,7 @@ ${
 function javaReadme(state: CourseState): string {
   return `# ${state.serverName}
 
-An MCP server with one tool, \`${state.toolName}\`, built in MCP Studio.
+An MCP server with ${toolList(state)}, built in MCP Studio.
 It uses the official MCP Java SDK.
 
 ## Run it
@@ -318,11 +453,7 @@ mvn compile exec:java
 
 Your server is now running at \`http://127.0.0.1:${PORT}/mcp\`.
 
-## Use it
-
-Add that address as an MCP server (sometimes called a connector) in an AI app
-that runs on the same computer. The app will find your \`${state.toolName}\` tool by itself.
-
+${useIt(state)}
 ## Change it
 
 Everything is in \`src/main/java/studio/Main.java\`. Add another \`McpSyncTool\` to the

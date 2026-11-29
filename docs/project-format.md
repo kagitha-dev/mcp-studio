@@ -29,7 +29,7 @@ Optional: `title`, `annotations` (`readOnlyHint`, `destructiveHint`, `idempotent
 | `type` | Fields | Runs where |
 | --- | --- | --- |
 | `template` | `text`, `structured?` | Everywhere |
-| `http` | `method`, `url`, `headers?`, `body?`, `text?`, `structured?`, `shape?` | Browser; hosted only for allowlisted hosts |
+| `http` | `method`, `url`, `headers?`, `body?`, `lookup?` (a first GET whose answer the main request reads as `{{lookup.field}}`), `text?`, `structured?`, `shape?` | Browser; hosted only for allowlisted hosts |
 | `sql` | `query` with `?` placeholders, `params` (input names, in order), or `queryFrom` (an input holding the whole query); `allowWrites` (default false) | Browser (SQLite WASM), local runner |
 | `file` | `operation` (`read` / `list` / `search`), `path`, `query?` | Browser (virtual or granted folder), local runner |
 | `script` | `code` (function body receiving `input`) | Browser sandbox, local runner |

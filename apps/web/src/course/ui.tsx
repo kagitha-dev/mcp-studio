@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import type { Exchange } from "../runtime/runtime";
 import { Toolbox } from "./Shell";
+import { identifier, MAX_INPUTS, type CourseInput } from "./state";
 
 /** "Step 2 of 5" with bars, and optionally the name of the thing being built. */
 export function Progress({ step, total, label, icon }: { step: number; total: number; label?: string; icon?: ReactNode }) {
@@ -84,5 +85,68 @@ export function StartOver({ label, onDone }: { label: string; onDone: () => void
     <button type="button" className="c-btn c-btn-quiet" onClick={() => (sure ? onDone() : setSure(true))} onBlur={() => setSure(false)}>
       {sure ? "This clears everything. Click again to confirm" : label}
     </button>
+  );
+}
+
+/** The rows where a tool's inputs are named. Used for the first tool and for ones added later. */
+export function InputRows({ inputs, onChange, idPrefix = "input" }: { inputs: CourseInput[]; onChange: (inputs: CourseInput[]) => void; idPrefix?: string }) {
+  const change = (index: number, patch: Partial<CourseInput>) => onChange(inputs.map((input, i) => (i === index ? { ...input, ...patch } : input)));
+  return (
+    <div className="c-stack-s">
+      {inputs.map((input, index) => (
+        <fieldset key={index} className="c-input-row">
+          <legend className="sr-only">Input {index + 1}</legend>
+          <div className="c-field">
+            <label htmlFor={`${idPrefix}-name-${index}`}>Input name</label>
+            <input id={`${idPrefix}-name-${index}`} className="c-input" value={input.name} onChange={(e) => change(index, { name: identifier(e.target.value) })} autoComplete="off" spellCheck={false} />
+          </div>
+          <div className="c-field">
+            <label htmlFor={`${idPrefix}-type-${index}`}>It is a</label>
+            <select id={`${idPrefix}-type-${index}`} className="c-input" value={input.type} onChange={(e) => change(index, { type: e.target.value as CourseInput["type"] })}>
+              <option value="string">Text</option>
+              <option value="number">Number</option>
+            </select>
+          </div>
+          <div className="c-field">
+            <label htmlFor={`${idPrefix}-example-${index}`}>An example</label>
+            <input id={`${idPrefix}-example-${index}`} className="c-input" value={input.example} onChange={(e) => change(index, { example: e.target.value })} autoComplete="off" />
+          </div>
+          <button type="button" className="c-btn c-btn-quiet c-remove" onClick={() => onChange(inputs.filter((_, i) => i !== index))} aria-label={`Remove input ${input.name || index + 1}`}>
+            Remove
+          </button>
+        </fieldset>
+      ))}
+      {inputs.length === 0 && <p className="c-hint">No inputs. That's fine: your tool will always give the same reply.</p>}
+      {inputs.length < MAX_INPUTS && (
+        <button type="button" className="c-btn c-btn-dashed" onClick={() => onChange([...inputs, { name: "", type: "string", example: "" }])}>
+          Add another input
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Something to copy and paste, with a button that does the copying. */
+export function Snippet({ label, text }: { label: string; text: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    navigator.clipboard
+      ?.writeText(text)
+      .then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      })
+      .catch(() => setCopied(false));
+  };
+  return (
+    <div className="c-snippet">
+      <div className="c-snippet-head">
+        <span className="c-code-label">{label}</span>
+        <button type="button" className="c-btn c-btn-quiet c-copy" onClick={copy} aria-live="polite">
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
+      <pre className="c-code">{text}</pre>
+    </div>
   );
 }
