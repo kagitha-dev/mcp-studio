@@ -1,5 +1,6 @@
 import { createServer, handleHttpRequest, parseProject, type McpServer } from "@mcp-studio/core";
 import { describe, expect, it } from "vitest";
+import { blueprint } from "../src/course/blueprint";
 import { allTools, buildProject, dataProblem, freshCourse, identifier, previewReply, problem, serverSlug, toArguments, toolProblem, weatherTool } from "../src/course/state";
 import { Runtime, resultOf, type Transport } from "../src/runtime/runtime";
 
@@ -361,5 +362,44 @@ describe("links back to kagitha", () => {
     expect(siteLink("/lab", "strip-labs")).toBe("https://kagitha.com/lab?utm_source=mcp-studio&utm_medium=lab&utm_content=strip-labs");
     expect(siteLink("/", "strip-newsletter", "#subscribe").endsWith("utm_content=strip-newsletter#subscribe")).toBe(true);
     for (const video of VIDEOS) expect(watchLink(video)).toMatch(/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/);
+  });
+});
+
+describe("the picture of what is being built", () => {
+  it("starts as a server with no tools, and gains a piece at each step", () => {
+    const state = freshCourse();
+    expect(blueprint(state, "server")).toMatchObject({ server: { name: "my-first-server", tools: [], working: false }, client: null, host: null, person: null, service: false });
+    expect(blueprint({ ...state, step: 2 }, "server").server.tools).toEqual([{ name: "greet", inputs: null, reply: null, real: false }]);
+    expect(blueprint({ ...state, step: 3 }, "server").server.tools[0]).toMatchObject({ inputs: ["name"], reply: null });
+    expect(blueprint({ ...state, step: 4 }, "server").server.tools[0]?.reply).toBe("Hello, Asha! Welcome aboard.");
+    expect(blueprint({ ...state, step: 5, ran: true }, "server").server.working).toBe(true);
+  });
+
+  it("follows the name as the learner types it", () => {
+    expect(blueprint({ ...freshCourse(), serverName: "My_Weather_Server" }, "server").server.name).toBe("My_Weather_Server");
+  });
+
+  it("adds the client in chapter 2, with the messages it has sent", () => {
+    const done = { ...freshCourse(), step: 6 };
+    expect(blueprint(done, "server").client).toBeNull();
+    expect(blueprint(done, "client").client).toEqual({ name: "my-first-client", sent: [] });
+    expect(blueprint({ ...done, clientStep: 4, clientSent: ["tools/list", "server/discover"] }, "client").client?.sent).toEqual(["server/discover", "tools/list"]);
+  });
+
+  it("adds the host, then the person, in chapter 3", () => {
+    const state = { ...freshCourse(), step: 6, clientStep: 7 };
+    expect(blueprint(state, "client").host).toBeNull();
+    expect(blueprint(state, "host")).toMatchObject({ host: { name: "my-first-app", connected: false }, person: null });
+    expect(blueprint({ ...state, hostStep: 3, hostConnected: true }, "host")).toMatchObject({ host: { connected: true }, person: { ask: "Please say hello to Ravi.", answer: null } });
+    expect(blueprint({ ...state, hostStep: 6, hostAnswer: "Done!" }, "host").person?.answer).toBe("Done!");
+  });
+
+  it("shows added tools and the outside service once the weather tool is on the server", () => {
+    const state = { ...freshCourse(), step: 6 };
+    const withWeather = blueprint({ ...state, extraTools: [weatherTool([])] }, "service");
+    expect(withWeather.service).toBe(true);
+    expect(withWeather.server.tools.map((tool) => tool.name)).toEqual(["greet", "get_weather"]);
+    expect(withWeather.server.tools[1]?.real).toBe(true);
+    expect(blueprint(state, "service").service).toBe(false);
   });
 });
