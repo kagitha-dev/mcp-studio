@@ -2,10 +2,11 @@ import { useRef, type ReactNode } from "react";
 import { KagithaStrip } from "../kagitha/KagithaStrip";
 import { siteLink } from "../kagitha/links";
 import { useStore } from "../lib/store";
+import { Blueprint } from "./BuildPicture";
+import type { Part } from "./blueprint";
 import { CLIENT_DONE_STEP, DONE_STEP, HOST_DONE_STEP, allTools, clientUnlocked, course, hasWeather, hostUnlocked, type CourseState } from "./state";
 
-/** The pieces of MCP a screen can be about. The big picture marks the one being built. */
-export type Part = "server" | "client" | "host" | "service";
+export type { Part };
 const PART_OF_CHAPTER: Record<number, Part> = { 1: "server", 2: "client", 3: "host" };
 
 const CHAPTERS = [
@@ -18,6 +19,8 @@ const CHAPTERS = [
 export function Shell({ chapter, part, children }: { chapter: number | null; part?: Part; children: ReactNode }) {
   const clientOpen = useStore(course, clientUnlocked);
   const hostOpen = useStore(course, hostUnlocked);
+  // The piece this screen is about. Screens about no piece, like the welcome page, show no picture.
+  const building = part ?? (chapter ? PART_OF_CHAPTER[chapter] : undefined);
   return (
     <div className="course">
       <header className="c-header">
@@ -28,7 +31,7 @@ export function Shell({ chapter, part, children }: { chapter: number | null; par
           <a className="c-product" href="#/">
             MCP Studio
           </a>
-          <BigPicture part={part ?? (chapter ? PART_OF_CHAPTER[chapter] : undefined)} />
+          <BigPicture part={building} />
         </div>
         <ol className="c-chapters" aria-label="Chapters">
           {CHAPTERS.map((item) => {
@@ -59,7 +62,14 @@ export function Shell({ chapter, part, children }: { chapter: number | null; par
           })}
         </ol>
       </header>
-      <main className="c-main">{children}</main>
+      {building ? (
+        <div className="c-stage">
+          <main className="c-main">{children}</main>
+          <Blueprint part={building} />
+        </div>
+      ) : (
+        <main className="c-main">{children}</main>
+      )}
       <KagithaStrip />
     </div>
   );
