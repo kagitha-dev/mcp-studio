@@ -5,6 +5,7 @@ import { Chapter2 } from "./course/Chapter2";
 import { Chapter3 } from "./course/Chapter3";
 import { Connect } from "./course/Connect";
 import { ExtraTool } from "./course/ExtraTool";
+import { Gallery } from "./course/Gallery";
 import { RealData } from "./course/RealData";
 import { Welcome } from "./course/Welcome";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -25,6 +26,7 @@ function App() {
   if (hash.startsWith("#/tool")) return <ExtraTool />;
   if (hash.startsWith("#/data")) return <RealData />;
   if (hash.startsWith("#/connect")) return <Connect />;
+  if (hash.startsWith("#/servers")) return <Gallery />;
   return <Welcome />;
 }
 

@@ -1,4 +1,4 @@
-import { createServer, handleHttpRequest, type McpServer } from "@mcp-studio/core";
+import { createServer, handleHttpRequest, parseProject, type McpServer } from "@mcp-studio/core";
 import { describe, expect, it } from "vitest";
 import { allTools, buildProject, dataProblem, freshCourse, identifier, previewReply, problem, serverSlug, toArguments, toolProblem, weatherTool } from "../src/course/state";
 import { Runtime, resultOf, type Transport } from "../src/runtime/runtime";
@@ -306,5 +306,51 @@ describe("a tool that fetches real data", () => {
     expect(dataProblem(state, 2)).toBeNull();
     expect(dataProblem(state, 3)).toMatch(/Run/);
     expect(dataProblem({ ...state, weatherRan: true }, 3)).toBeNull();
+  });
+});
+
+import { GALLERY } from "../src/course/gallery";
+import { virtualFolder } from "../src/runtime/files";
+
+describe("real servers", () => {
+  const call = async (id: string, name: string, args: Record<string, unknown>, rows: Record<string, unknown>[] = []) => {
+    const server = createServer(GALLERY.find((item) => item.id === id)!.project, {
+      adapters: { files: virtualFolder(), sql: { query: async () => ({ rows }) } },
+    });
+    const runtime = new Runtime(id, { load: async () => undefined, send: async (request) => handleHttpRequest(server, request) });
+    return runtime.send("tools/call", { name, arguments: args });
+  };
+
+  it("are all valid servers, with an example for every required input", () => {
+    for (const server of GALLERY) {
+      const built = parseProject(server.project);
+      expect(built.ok, server.id).toBe(true);
+      if (!built.ok) continue;
+      for (const tool of built.project.tools) {
+        for (const input of tool.inputs.filter((item) => item.required)) expect(server.examples[tool.name]?.[input.name], `${tool.name}.${input.name}`).toBeTruthy();
+      }
+      if (server.lesson.attempt) expect(built.project.tools.map((tool) => tool.name)).toContain(server.lesson.attempt.call.name);
+    }
+  });
+
+  it("the file server lists, reads and searches its sample folder", async () => {
+    expect(resultOf(await call("files", "list_files", {}))?.content[0].text).toContain("notes/");
+    expect(resultOf(await call("files", "read_file", GALLERY[0]!.examples.read_file!))?.content[0].text).toContain("Planning");
+    expect(resultOf(await call("files", "search_files", { query: "pricing" }))?.content[0].text).toContain("notes/2026-11-25-retro.md");
+  });
+
+  it("the file server refuses to leave its folder", async () => {
+    const exchange = await call("files", "read_file", GALLERY[0]!.lesson.attempt!.call.arguments);
+    expect(exchange.kind).toBe("tool-error");
+    expect(resultOf(exchange)?.content[0].text).toMatch(/may not leave the shared folder/);
+  });
+
+  it("the database server reads, and refuses to delete", async () => {
+    const read = await call("database", "run_query", GALLERY[1]!.examples.run_query!, [{ name: "Asha Rao", city: "Pune" }]);
+    expect(read.kind).toBe("ok");
+    expect(resultOf(read)?.content[0].text).toContain("Asha Rao");
+    const wipe = await call("database", "run_query", GALLERY[1]!.lesson.attempt!.call.arguments);
+    expect(wipe.kind).toBe("tool-error");
+    expect(resultOf(wipe)?.content[0].text).toMatch(/read-only/);
   });
 });

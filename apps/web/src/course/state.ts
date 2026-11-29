@@ -63,6 +63,8 @@ export interface CourseState {
   dataStep: number;
   /** True once the weather tool has answered with real data. */
   weatherRan: boolean;
+  /** The ready-made servers in "Real servers" the learner has gone through. */
+  seenServers: string[];
 }
 
 export const CHAPTER_1_STEPS = 5;
@@ -101,6 +103,7 @@ export function freshCourse(): CourseState {
     extraTools: [],
     dataStep: 1,
     weatherRan: false,
+    seenServers: [],
   };
 }
 
@@ -119,6 +122,7 @@ function restore(): CourseState {
   merged.hostStep = Math.min(Math.max(Number(merged.hostStep) || 1, 1), HOST_DONE_STEP);
   if (!merged.hostArgs || typeof merged.hostArgs !== "object") merged.hostArgs = {};
   merged.extraTools = Array.isArray(merged.extraTools) ? merged.extraTools.filter((tool) => tool && typeof tool.name === "string" && Array.isArray(tool.inputs)) : [];
+  merged.seenServers = Array.isArray(merged.seenServers) ? merged.seenServers.filter((id) => typeof id === "string") : [];
   merged.dataStep = Math.min(Math.max(Number(merged.dataStep) || 1, 1), DATA_DONE_STEP);
   return merged;
 }
@@ -126,7 +130,7 @@ function restore(): CourseState {
 export const course = createStore<CourseState>(restore());
 course.subscribe(() => safeStorage.write(STORAGE_KEY, course.get()));
 
-const NOT_THE_SERVER = new Set(["v", "step", "ran", "clientName", "clientStep", "clientSent", "hostName", "hostStep", "hostConnected", "ask", "hostChose", "hostArgs", "hostResult", "hostAnswer", "extraTools", "dataStep", "weatherRan"]);
+const NOT_THE_SERVER = new Set(["v", "step", "ran", "clientName", "clientStep", "clientSent", "hostName", "hostStep", "hostConnected", "ask", "hostChose", "hostArgs", "hostResult", "hostAnswer", "extraTools", "dataStep", "weatherRan", "seenServers"]);
 
 export function update(patch: Partial<CourseState>) {
   // Any change to the server means the last test run no longer proves it works.
