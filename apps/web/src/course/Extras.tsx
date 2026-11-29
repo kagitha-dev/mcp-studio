@@ -55,6 +55,7 @@ const EXTRAS = [
   { href: "#/connect", name: "Use it in a real AI app", about: "Run your server on your computer and plug it into Claude Code, VS Code or Cursor." },
   { href: "#/data", name: "Fetch real data", about: "Give your server a tool that asks a live weather service on the internet." },
   { href: "#/tool", name: "Add another tool", about: "Teach your server a second skill, so the model has to choose between them." },
+  { href: "#/servers", name: "Explore real servers", about: "Look inside a file server, a database server and a GitHub server, and try their tools." },
 ];
 
 /** Links to the extras, as a list of cards. */
