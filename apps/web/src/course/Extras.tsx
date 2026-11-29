@@ -2,7 +2,7 @@
  * What comes after the three chapters. Each extra is optional and adds to what
  * the learner already built, without changing the chapters themselves.
  */
-import { MAX_OWN_TOOLS, allTools, hasWeather, ownTools, update, type CourseState } from "./state";
+import { MAX_OWN_TOOLS, allTools, clientUnlocked, hasWeather, ownTools, update, type CourseState } from "./state";
 
 /** The tools on the learner's server, with the ways to add more. Shown once chapter 1 is done. */
 export function YourTools({ state }: { state: CourseState }) {
@@ -51,25 +51,31 @@ export function YourTools({ state }: { state: CourseState }) {
   );
 }
 
+/** `needsServer` extras build on the learner's own server, so they open once chapter 1 is done. */
 const EXTRAS = [
-  { href: "#/connect", name: "Use it in a real AI app", about: "Run your server on your computer and plug it into Claude Code, VS Code or Cursor." },
-  { href: "#/data", name: "Fetch real data", about: "Give your server a tool that asks a live weather service on the internet." },
-  { href: "#/tool", name: "Add another tool", about: "Teach your server a second skill, so the model has to choose between them." },
-  { href: "#/servers", name: "Explore real servers", about: "Look inside a file server, a database server and a GitHub server, and try their tools." },
+  { href: "#/servers", name: "Explore real servers", about: "Look inside a file server, a database server and a GitHub server, and try their tools.", needsServer: false },
+  { href: "#/connect", name: "Use it in a real AI app", about: "Run your server on your computer and plug it into Claude Code, VS Code or Cursor.", needsServer: true },
+  { href: "#/data", name: "Fetch real data", about: "Give your server a tool that asks a live weather service on the internet.", needsServer: true },
+  { href: "#/tool", name: "Add another tool", about: "Teach your server a second skill, so the model has to choose between them.", needsServer: true },
 ];
 
-/** Links to the extras, as a list of cards. */
-export function ExtrasList() {
+/** Links to the extras, as a list of cards. Shown on the first screen too, so a visitor sees everything the studio holds. */
+export function ExtrasList({ state }: { state: CourseState }) {
+  const hasServer = clientUnlocked(state);
   return (
     <ul className="c-extras">
-      {EXTRAS.map((extra) => (
-        <li key={extra.href}>
-          <a className="c-extra" href={extra.href}>
-            <strong>{extra.name}</strong>
-            <span>{extra.about}</span>
-          </a>
-        </li>
-      ))}
+      {EXTRAS.map((extra) => {
+        const open = hasServer || !extra.needsServer;
+        return (
+          <li key={extra.href}>
+            <a className={open ? "c-extra" : "c-extra later"} href={extra.href}>
+              <strong>{extra.name}</strong>
+              <span>{extra.about}</span>
+              <em>{open ? "Open now" : "After chapter 1"}</em>
+            </a>
+          </li>
+        );
+      })}
     </ul>
   );
 }

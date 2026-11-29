@@ -4,7 +4,8 @@ import { AppBubble, Messenger, Shell, Toolbox } from "./Shell";
 import { CLIENT_DONE_STEP, course, DONE_STEP, HOST_DONE_STEP } from "./state";
 
 export function Welcome() {
-  const step = useStore(course, (s) => s.step);
+  const state = useStore(course, (s) => s);
+  const step = state.step;
   const clientStep = useStore(course, (s) => s.clientStep);
   const started = step > 1;
   const finished = step >= DONE_STEP;
@@ -63,12 +64,13 @@ export function Welcome() {
             {hostFinished ? <a href="#/host">Done · open</a> : clientFinished ? null : <em>After chapter 2</em>}
           </li>
         </ol>
-        {finished && (
-          <div className="c-after">
-            <h2 className="c-subtitle">{hostFinished ? "What's next" : "Extras, whenever you like"}</h2>
-            <ExtrasList />
+        <div className="c-after">
+          <div className="c-stack-xs">
+            <h2 className="c-subtitle">{hostFinished ? "What's next" : "More to explore"}</h2>
+            {!finished && <p className="c-hint">Know MCP already? Real servers are open now. The other three build on the server you make in chapter 1.</p>}
           </div>
-        )}
+          <ExtrasList state={state} />
+        </div>
       </div>
     </Shell>
   );
