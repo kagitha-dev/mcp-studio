@@ -13,8 +13,20 @@ export interface CourseInput {
   example: string;
 }
 
+/** A tool added after chapter 1: one the learner wrote, or the weather tool that fetches real data. */
+export interface CourseTool {
+  name: string;
+  description: string;
+  inputs: CourseInput[];
+  /** What the tool replies. The weather tool's reply comes from the internet, so this is unused there. */
+  reply: string;
+  /** Something a person might type that this tool can help with. Used in chapter 3. */
+  ask: string;
+  kind?: "weather";
+}
+
 /** Bumped when the shape of saved progress changes. */
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
 
 export interface CourseState {
   v: number;
@@ -45,6 +57,12 @@ export interface CourseState {
   hostResult: string;
   /** The reply to the person, written by the learner as the model. */
   hostAnswer: string;
+  /** Tools added after chapter 1, on top of the first one. */
+  extraTools: CourseTool[];
+  /** The "fetch real data" extra. Steps 1-3, then 4 is its done screen. */
+  dataStep: number;
+  /** True once the weather tool has answered with real data. */
+  weatherRan: boolean;
 }
 
 export const CHAPTER_1_STEPS = 5;
@@ -54,6 +72,10 @@ export const CHAPTER_2_STEPS = 6;
 export const CLIENT_DONE_STEP = CHAPTER_2_STEPS + 1;
 export const CHAPTER_3_STEPS = 7;
 export const HOST_DONE_STEP = CHAPTER_3_STEPS + 1;
+export const DATA_STEPS = 3;
+export const DATA_DONE_STEP = DATA_STEPS + 1;
+/** Tools the learner can write themselves, counting the first one. The weather tool is on top of this. */
+export const MAX_OWN_TOOLS = 3;
 
 export function freshCourse(): CourseState {
   return {
@@ -76,6 +98,9 @@ export function freshCourse(): CourseState {
     hostArgs: {},
     hostResult: "",
     hostAnswer: "",
+    extraTools: [],
+    dataStep: 1,
+    weatherRan: false,
   };
 }
 
@@ -93,13 +118,15 @@ function restore(): CourseState {
   if (!Array.isArray(merged.clientSent)) merged.clientSent = [];
   merged.hostStep = Math.min(Math.max(Number(merged.hostStep) || 1, 1), HOST_DONE_STEP);
   if (!merged.hostArgs || typeof merged.hostArgs !== "object") merged.hostArgs = {};
+  merged.extraTools = Array.isArray(merged.extraTools) ? merged.extraTools.filter((tool) => tool && typeof tool.name === "string" && Array.isArray(tool.inputs)) : [];
+  merged.dataStep = Math.min(Math.max(Number(merged.dataStep) || 1, 1), DATA_DONE_STEP);
   return merged;
 }
 
 export const course = createStore<CourseState>(restore());
 course.subscribe(() => safeStorage.write(STORAGE_KEY, course.get()));
 
-const NOT_THE_SERVER = new Set(["v", "step", "ran", "clientName", "clientStep", "clientSent", "hostName", "hostStep", "hostConnected", "ask", "hostChose", "hostArgs", "hostResult", "hostAnswer"]);
+const NOT_THE_SERVER = new Set(["v", "step", "ran", "clientName", "clientStep", "clientSent", "hostName", "hostStep", "hostConnected", "ask", "hostChose", "hostArgs", "hostResult", "hostAnswer", "extraTools", "dataStep", "weatherRan"]);
 
 export function update(patch: Partial<CourseState>) {
   // Any change to the server means the last test run no longer proves it works.
@@ -158,6 +185,18 @@ export function hostProblem(state: CourseState, step: number): string | null {
   return null;
 }
 
+export function goToData(step: number) {
+  update({ dataStep: Math.min(Math.max(step, 1), DATA_DONE_STEP) });
+  globalThis.scrollTo?.({ top: 0 });
+}
+
+/** What stops the learner from moving past a "real data" step. Null when all is well. */
+export function dataProblem(state: CourseState, step: number): string | null {
+  if (step === 2 && !hasWeather(state)) return "Add the tool to your server first.";
+  if (step === 3 && !state.weatherRan) return "Run the tool first.";
+  return null;
+}
+
 export function startOver() {
   course.set(freshCourse());
 }
@@ -181,7 +220,7 @@ export function identifier(text: string): string {
 
 /** Words that mean something in Python or Java, so they can't name a tool or an input in exported code. */
 const RESERVED = new Set(
-  "False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield match case mcp abstract boolean byte catch char const default do double enum extends final float goto implements instanceof int interface long native new package private protected public short static strictfp super switch synchronized this throw throws transient void volatile var record true false null".split(" "),
+  "False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield match case mcp json urlencode urlopen abstract boolean byte catch char const default do double enum extends final float goto implements instanceof int interface long native new package private protected public short static strictfp super switch synchronized this throw throws transient void volatile var record true false null".split(" "),
 );
 const reserved = (name: string) => (RESERVED.has(name) ? `"${name}" is a word that code already uses. Pick a different name.` : null);
 
@@ -191,6 +230,7 @@ export function problem(state: CourseState, step: number): string | null {
   if (step === 2) {
     if (!state.toolName) return "Give the tool a name first.";
     if (reserved(state.toolName)) return reserved(state.toolName);
+    if (state.extraTools.some((tool) => tool.name === state.toolName)) return `Your server already has a tool called "${state.toolName}". Pick a different name.`;
     if (state.toolDescription.trim().length < 10) return "Describe what the tool does in a few words.";
   }
   if (step === 3) {
@@ -209,24 +249,90 @@ export function problem(state: CourseState, step: number): string | null {
   return null;
 }
 
+/** The first tool, from chapter 1, in the same shape as the ones added later. */
+export function mainTool(state: CourseState): CourseTool {
+  return { name: state.toolName, description: state.toolDescription, inputs: state.inputs, reply: state.reply, ask: state.ask };
+}
+
+/** Every tool on the learner's server, the first one first. */
+export function allTools(state: CourseState): CourseTool[] {
+  return [mainTool(state), ...state.extraTools];
+}
+
+export function hasWeather(state: CourseState): boolean {
+  return state.extraTools.some((tool) => tool.kind === "weather");
+}
+
+/** The tools the learner wrote themselves, without the weather tool. */
+export function ownTools(state: CourseState): CourseTool[] {
+  return allTools(state).filter((tool) => !tool.kind);
+}
+
+/** The two addresses the weather tool asks. Free, with no sign-up: https://open-meteo.com */
+export const WEATHER = {
+  findPlace: "https://geocoding-api.open-meteo.com/v1/search",
+  forecast: "https://api.open-meteo.com/v1/forecast",
+  notFound: "I couldn't find a place called {{city}}.",
+  reply: "It is {{response.current.temperature_2m}}°C in {{city}} right now, with wind at {{response.current.wind_speed_10m}} km/h.",
+} as const;
+
+/** A ready-made tool that asks a weather service on the internet. */
+export function weatherTool(taken: string[]): CourseTool {
+  return {
+    name: taken.includes("get_weather") ? "get_live_weather" : "get_weather",
+    description: "Gets the current temperature and wind for a city. Use when the user asks about the weather somewhere.",
+    inputs: [{ name: "city", type: "string", example: "Pune" }],
+    reply: "",
+    ask: "What's the weather like in Pune right now?",
+    kind: "weather",
+  };
+}
+
+/** What is wrong with a tool the learner is adding, in plain words. Null when all is well. */
+export function toolProblem(tool: CourseTool, otherNames: string[]): string | null {
+  if (!tool.name) return "Give the tool a name first.";
+  if (reserved(tool.name)) return reserved(tool.name);
+  if (otherNames.includes(tool.name)) return `Your server already has a tool called "${tool.name}". Pick a different name.`;
+  if (tool.description.trim().length < 10) return "Describe what the tool does in a few words.";
+  if (tool.inputs.some((input) => !input.name)) return "Every input needs a name.";
+  const names = tool.inputs.map((input) => input.name);
+  const taken = names.map(reserved).find(Boolean);
+  if (taken) return taken;
+  if (new Set(names).size !== names.length) return "Two inputs have the same name.";
+  if (!tool.reply.trim()) return "Write what your tool should reply.";
+  const unknown = referencedNames(tool.reply).find((name) => !names.includes(name));
+  if (unknown) return `Your reply uses {{${unknown}}}, but your tool has no input called "${unknown}".`;
+  return null;
+}
+
+function projectTool(tool: CourseTool) {
+  return {
+    name: tool.name,
+    description: tool.description.trim(),
+    inputs: tool.inputs.map((input) => ({
+      name: input.name,
+      type: input.type,
+      required: true,
+      ...(input.example ? { description: `For example: ${input.example}` } : {}),
+    })),
+    action:
+      tool.kind === "weather"
+        ? {
+            type: "http",
+            lookup: { url: `${WEATHER.findPlace}?name={{city | url}}&count=1`, path: "results.0", notFound: WEATHER.notFound },
+            url: `${WEATHER.forecast}?latitude={{lookup.latitude}}&longitude={{lookup.longitude}}&current=temperature_2m,wind_speed_10m`,
+            text: WEATHER.reply,
+          }
+        : { type: "template", text: tool.reply },
+  };
+}
+
 /** The learner's server as a real MCP Studio project file. */
-export function buildProject(state: CourseState): ParseProjectResult {
+export function buildProject(state: CourseState, alsoWith: CourseTool[] = []): ParseProjectResult {
   return parseProject({
     formatVersion: 1,
     server: { name: state.serverName, version: "0.1.0" },
-    tools: [
-      {
-        name: state.toolName,
-        description: state.toolDescription.trim(),
-        inputs: state.inputs.map((input) => ({
-          name: input.name,
-          type: input.type,
-          required: true,
-          ...(input.example ? { description: `For example: ${input.example}` } : {}),
-        })),
-        action: { type: "template", text: state.reply },
-      },
-    ],
+    tools: [...allTools(state), ...alsoWith].map(projectTool),
   });
 }
 
@@ -242,7 +348,7 @@ export function toArguments(inputs: CourseInput[], values: Record<string, string
 }
 
 /** The reply with example values filled in, for the live preview. */
-export function previewReply(state: CourseState): string {
+export function previewReply(state: Pick<CourseTool, "inputs" | "reply">): string {
   const context: Record<string, unknown> = {};
   for (const input of state.inputs) context[input.name] = input.example || (input.type === "number" ? 3 : input.name);
   try {

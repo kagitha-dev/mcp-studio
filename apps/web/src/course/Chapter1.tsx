@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
-import { Progress, RealMessages, StartOver, StepCard } from "./ui";
+import { YourTools } from "./Extras";
+import { InputRows, Progress, RealMessages, StartOver, StepCard } from "./ui";
 import { useStore } from "../lib/store";
 import { learner } from "../runtime/instances";
 import { errorOf, resultOf, type Exchange } from "../runtime/runtime";
@@ -12,14 +13,12 @@ import {
   DONE_STEP,
   goTo,
   identifier,
-  MAX_INPUTS,
   previewReply,
   problem,
   serverSlug,
   startOver,
   toArguments,
   update,
-  type CourseInput,
   type CourseState,
 } from "./state";
 
@@ -120,9 +119,6 @@ function ToolStep({ state }: { state: CourseState }) {
 }
 
 function InputsStep({ state }: { state: CourseState }) {
-  const change = (index: number, patch: Partial<CourseInput>) => update({ inputs: state.inputs.map((input, i) => (i === index ? { ...input, ...patch } : input)) });
-  const remove = (index: number) => update({ inputs: state.inputs.filter((_, i) => i !== index) });
-  const add = () => update({ inputs: [...state.inputs, { name: "", type: "string", example: "" }] });
   return (
     <Step
       state={state}
@@ -134,37 +130,7 @@ function InputsStep({ state }: { state: CourseState }) {
       }
       next="Next: what it replies"
     >
-      <div className="c-stack-s">
-        {state.inputs.map((input, index) => (
-          <fieldset key={index} className="c-input-row">
-            <legend className="sr-only">Input {index + 1}</legend>
-            <div className="c-field">
-              <label htmlFor={`input-name-${index}`}>Input name</label>
-              <input id={`input-name-${index}`} className="c-input" value={input.name} onChange={(e) => change(index, { name: identifier(e.target.value) })} autoComplete="off" spellCheck={false} />
-            </div>
-            <div className="c-field">
-              <label htmlFor={`input-type-${index}`}>It is a</label>
-              <select id={`input-type-${index}`} className="c-input" value={input.type} onChange={(e) => change(index, { type: e.target.value as CourseInput["type"] })}>
-                <option value="string">Text</option>
-                <option value="number">Number</option>
-              </select>
-            </div>
-            <div className="c-field">
-              <label htmlFor={`input-example-${index}`}>An example</label>
-              <input id={`input-example-${index}`} className="c-input" value={input.example} onChange={(e) => change(index, { example: e.target.value })} autoComplete="off" />
-            </div>
-            <button type="button" className="c-btn c-btn-quiet c-remove" onClick={() => remove(index)} aria-label={`Remove input ${input.name || index + 1}`}>
-              Remove
-            </button>
-          </fieldset>
-        ))}
-        {state.inputs.length === 0 && <p className="c-hint">No inputs. That's fine: your tool will always give the same reply.</p>}
-        {state.inputs.length < MAX_INPUTS && (
-          <button type="button" className="c-btn c-btn-dashed" onClick={add}>
-            Add another input
-          </button>
-        )}
-      </div>
+      <InputRows inputs={state.inputs} onChange={(inputs) => update({ inputs })} />
     </Step>
   );
 }
@@ -338,6 +304,7 @@ function Done({ state }: { state: CourseState }) {
           <dd>The reply your tool sends back.</dd>
         </div>
       </dl>
+      <YourTools state={state} />
       <TakeHome state={state} kind="server" />
       <div className="c-next">
         <strong>Next: build a client</strong>

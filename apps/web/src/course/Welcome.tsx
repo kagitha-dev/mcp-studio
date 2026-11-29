@@ -1,4 +1,5 @@
 import { useStore } from "../lib/store";
+import { ExtrasList } from "./Extras";
 import { AppBubble, Messenger, Shell, Toolbox } from "./Shell";
 import { CLIENT_DONE_STEP, course, DONE_STEP, HOST_DONE_STEP } from "./state";
 
@@ -62,6 +63,12 @@ export function Welcome() {
             {hostFinished ? <a href="#/host">Done · open</a> : clientFinished ? null : <em>After chapter 2</em>}
           </li>
         </ol>
+        {finished && (
+          <div className="c-after">
+            <h2 className="c-subtitle">{hostFinished ? "What's next" : "Extras, whenever you like"}</h2>
+            <ExtrasList />
+          </div>
+        )}
       </div>
     </Shell>
   );

@@ -1,6 +1,6 @@
 import { createServer, handleHttpRequest, type McpServer } from "@mcp-studio/core";
 import { describe, expect, it } from "vitest";
-import { buildProject, freshCourse, identifier, previewReply, problem, serverSlug, toArguments } from "../src/course/state";
+import { allTools, buildProject, dataProblem, freshCourse, identifier, previewReply, problem, serverSlug, toArguments, toolProblem, weatherTool } from "../src/course/state";
 import { Runtime, resultOf, type Transport } from "../src/runtime/runtime";
 
 function inProcess(): Transport {
@@ -110,11 +110,46 @@ describe("code export", () => {
     expect(strFromU8(back["x/pom.xml"]!)).toContain("jetty-ee11-servlet");
   });
 
+  // A server with every kind of tool: the first one, one more the learner wrote, and the weather tool.
+  const full = {
+    ...state,
+    extraTools: [
+      { name: "add_up", description: "Adds two numbers together.", inputs: [{ name: "a", type: "number" as const, example: "2" }, { name: "b", type: "number" as const, example: "3" }], reply: "{{a}} plus {{b}}", ask: "What is 2 plus 3?" },
+      weatherTool(["greet", "add_up"]),
+    ],
+  };
+
+  it("writes every tool into the Python server", () => {
+    const python = exportFiles(full, "python")[0]!.content;
+    expect(python).toContain("def greet(name: str) -> str:");
+    expect(python).toContain("def add_up(a: float, b: float) -> str:");
+    expect(python).toContain("def get_weather(city: str) -> str:");
+    expect(python).toContain('        places = _ask("https://geocoding-api.open-meteo.com/v1/search", name=city, count=1).get("results")');
+    expect(python).toContain("from urllib.request import urlopen");
+    expect(exportFiles(state, "python")[0]!.content).not.toContain("urllib");
+  });
+
+  it("writes every tool into the Java server", () => {
+    const java = exportFiles(full, "java")[0]!.content;
+    expect(java).toContain("ToolsPage.of(List.of(this.greet.definition(), this.add_up.definition(), this.get_weather.definition()))");
+    expect(java).toContain('if ("add_up".equals(name)) return this.add_up;');
+    expect(java).toContain('TextContent.builder(weather(text(request.arguments().get("city"))))');
+    expect(java).toContain('Pattern.compile("\\"" + name + "\\"\\\\s*:\\\\s*(-?[0-9.]+)")');
+    expect(exportFiles(state, "java")[0]!.content).not.toContain("HttpClient");
+  });
+
+  it("tells the learner how to plug the server into real AI apps", () => {
+    const readme = exportFiles(full, "python").find((file) => file.path === "README.md")!.content;
+    expect(readme).toContain("3 tools: `greet`, `add_up` and `get_weather`");
+    expect(readme).toContain("claude mcp add --transport http my-first-server http://127.0.0.1:8000/mcp");
+  });
+
   // CI sets EXPORT_OUT, then installs, builds and calls the generated projects for real.
   it.runIf(Boolean(process.env.EXPORT_OUT))("writes the sample projects to disk", () => {
     for (const language of ["python", "java"] as const) {
       for (const kind of ["server", "client"] as const) {
-        for (const file of exportFiles(state, language, kind)) {
+        // The server sample carries every kind of tool, so CI compiles and starts all of them.
+        for (const file of exportFiles(kind === "server" ? full : state, language, kind)) {
           const target = join(process.env.EXPORT_OUT!, kind === "server" ? language : `${language}-client`, file.path);
           mkdirSync(dirname(target), { recursive: true });
           writeFileSync(target, file.content);
@@ -197,5 +232,79 @@ describe("course chapter 3: the host", () => {
     expect(hostProblem({ ...ready, hostResult: "Hello, Ravi!" }, 6)).toMatch(/reply/);
     expect(hostProblem({ ...ready, hostResult: "Hello, Ravi!", hostAnswer: "Hello, Ravi!" }, 6)).toBeNull();
     expect(hostProblem(ready, 7)).toBeNull();
+  });
+});
+
+describe("more than one tool", () => {
+  const extra = { name: "shout", description: "Repeats a word in capital letters.", inputs: [{ name: "word", type: "string" as const, example: "hi" }], reply: "{{word | upper}}!", ask: "Shout the word hi." };
+  const state = { ...freshCourse(), step: DONE_STEP, extraTools: [extra] };
+
+  it("lists and runs every tool on the server", async () => {
+    const runtime = new Runtime(state.serverName, inProcess());
+    const listed = await sendAsClient(state, "tools/list", {}, runtime);
+    expect(toolsSeen(resultOf(listed)).map((tool) => tool.name)).toEqual(["greet", "shout"]);
+    const called = await sendAsClient(state, "tools/call", { name: "shout", arguments: { word: "hi" } }, runtime);
+    expect(resultOf(called)?.content[0].text).toBe("HI!");
+  });
+
+  it("checks a new tool before it is added", () => {
+    expect(toolProblem(extra, ["greet"])).toBeNull();
+    expect(toolProblem(extra, ["greet", "shout"])).toMatch(/already has a tool/);
+    expect(toolProblem({ ...extra, reply: "{{nope}}" }, [])).toMatch(/no input called "nope"/);
+    expect(toolProblem({ ...extra, name: "class" }, [])).toMatch(/Pick a different name/);
+    expect(problem({ ...state, toolName: "shout" }, 2)).toMatch(/already has a tool/);
+  });
+});
+
+describe("a tool that fetches real data", () => {
+  const state = { ...freshCourse(), step: DONE_STEP, extraTools: [weatherTool(["greet"])] };
+
+  /** Stands in for the weather service, and records what it was asked. */
+  function withService(places: unknown[] | undefined) {
+    const asked: string[] = [];
+    const fakeFetch = (async (url: string) => {
+      asked.push(url);
+      if (url.includes("geocoding")) return new Response(JSON.stringify(places ? { results: places } : {}), { status: 200 });
+      return new Response(JSON.stringify({ current_units: { temperature_2m: "°C" }, current: { temperature_2m: 27.4, wind_speed_10m: 5.2 } }), { status: 200 });
+    }) as unknown as typeof fetch;
+    let server: McpServer | null = null;
+    const transport: Transport = {
+      async load(project) {
+        server = createServer(project, { adapters: { fetch: fakeFetch } });
+      },
+      async send(request) {
+        return handleHttpRequest(server!, request);
+      },
+    };
+    return { asked, runtime: new Runtime(state.serverName, transport) };
+  }
+
+  it("finds the city, then asks for the weather there", async () => {
+    const { asked, runtime } = withService([{ name: "Pune", latitude: 18.52, longitude: 73.86 }]);
+    const exchange = await sendAsClient(state, "tools/call", { name: "get_weather", arguments: { city: "Pune city" } }, runtime);
+    expect(asked).toEqual([
+      "https://geocoding-api.open-meteo.com/v1/search?name=Pune%20city&count=1",
+      "https://api.open-meteo.com/v1/forecast?latitude=18.52&longitude=73.86&current=temperature_2m,wind_speed_10m",
+    ]);
+    expect(resultOf(exchange)?.content[0].text).toBe("It is 27.4°C in Pune city right now, with wind at 5.2 km/h.");
+  });
+
+  it("says so when the city is not found, without a second request", async () => {
+    const { asked, runtime } = withService(undefined);
+    const exchange = await sendAsClient(state, "tools/call", { name: "get_weather", arguments: { city: "Nowhereville" } }, runtime);
+    expect(asked).toHaveLength(1);
+    expect(resultOf(exchange)?.content[0].text).toBe("I couldn't find a place called Nowhereville.");
+  });
+
+  it("keeps its name clear of a tool the learner already has", () => {
+    expect(weatherTool(["get_weather"]).name).toBe("get_live_weather");
+    expect(allTools(state).map((tool) => tool.name)).toEqual(["greet", "get_weather"]);
+  });
+
+  it("asks the learner to add and run it before moving on", () => {
+    expect(dataProblem(freshCourse(), 2)).toMatch(/Add the tool/);
+    expect(dataProblem(state, 2)).toBeNull();
+    expect(dataProblem(state, 3)).toMatch(/Run/);
+    expect(dataProblem({ ...state, weatherRan: true }, 3)).toBeNull();
   });
 });

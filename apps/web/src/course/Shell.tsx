@@ -104,6 +104,16 @@ export function Model({ size = 72 }: { size?: number }) {
   );
 }
 
+export function Cloud({ size = 72 }: { size?: number }) {
+  return (
+    <svg width={size} height={(size * 64) / 72} viewBox="0 0 72 64" fill="none" aria-hidden="true">
+      <path d="M20 52a14 14 0 0 1-2-27.9A18 18 0 0 1 52.6 20 16 16 0 0 1 52 52H20Z" fill="#8FD3F4" />
+      <circle cx="29" cy="37" r="3" fill="#1B1D3A" />
+      <circle cx="43" cy="37" r="3" fill="#1B1D3A" />
+    </svg>
+  );
+}
+
 export function Arrow() {
   return (
     <svg className="c-arrow" width="64" height="24" viewBox="0 0 64 24" fill="none" aria-hidden="true">

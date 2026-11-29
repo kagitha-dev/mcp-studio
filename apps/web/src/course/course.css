@@ -187,4 +187,29 @@ select.c-input { appearance: auto; }
 .c-plan-item.later { box-shadow: none; background: transparent; border: 3px dashed var(--c-line); }
 .c-plan-item.later .c-plan-n { background: var(--c-soft); color: var(--c-muted); }
 
+/* Extras: more tools, real data, connecting to a real AI app */
+.c-tools { display: flex; flex-direction: column; gap: 16px; border: 3px solid var(--c-line); border-radius: 20px; padding: 20px; }
+.c-toollist { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.c-toollist .c-toolcard { background: var(--c-ground); }
+.course .c-btn-small { min-height: 44px; padding: 0 14px; font-size: 15px; }
+.course a.c-btn-dashed { color: var(--c-text); text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.c-field-label { font-size: 17px; font-weight: 800; }
+.c-tryout { display: flex; flex-direction: column; gap: 14px; background: var(--c-ground); border-radius: 20px; padding: 20px; }
+.c-how { margin: 0; padding-left: 26px; display: flex; flex-direction: column; gap: 14px; font-size: 18px; line-height: 1.5; color: var(--c-text-2); }
+.c-how li { padding-left: 4px; }
+.c-how li::marker { font-weight: 800; color: var(--c-primary); }
+.c-how .c-snippet { margin-top: 10px; }
+.c-list { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; font-size: 17px; line-height: 1.5; color: var(--c-text-2); }
+.c-snippet { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.c-snippet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.c-snippet .c-code-label { margin: 0; }
+.c-snippet .c-code { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.course .c-copy { min-height: 44px; padding: 0 16px; font-size: 15px; box-shadow: inset 0 0 0 3px var(--c-line); }
+.c-extras { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; text-align: left; }
+.c-extras li { display: flex; }
+.course a.c-extra { flex: 1; display: flex; flex-direction: column; gap: 6px; background: #fff; border-radius: 18px; padding: 16px 18px; text-decoration: none; box-shadow: 0 4px 0 var(--c-line); font-size: 16px; line-height: 1.45; color: var(--c-text-2); }
+.course a.c-extra:hover { background: var(--c-soft); }
+.course a.c-extra strong { font-size: 18px; color: var(--c-primary); }
+.c-after { width: 100%; display: flex; flex-direction: column; gap: 14px; margin-top: 12px; text-align: left; }
+
 @media (prefers-reduced-motion: reduce) { .course * { transition: none !important; } }

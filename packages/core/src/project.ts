@@ -59,6 +59,20 @@ export const httpActionSchema = z.object({
   headers: z.record(z.string(), z.string()).optional(),
   /** Body template for non-GET requests. Objects are sent as JSON. */
   body: z.unknown().optional(),
+  /**
+   * A first GET request whose JSON answer the main request can use as
+   * `{{lookup.field}}`: for example, find a city's coordinates, then ask for
+   * the weather there. `path` picks a part of the answer (e.g. `results.0`).
+   * When that part is missing, the tool replies with `notFound` and makes no
+   * second request.
+   */
+  lookup: z
+    .object({
+      url: z.string().min(1),
+      path: z.string().optional(),
+      notFound: z.string().optional(),
+    })
+    .optional(),
   /** Text for the model; `{{response.path}}` reads the parsed reply. Defaults to the raw reply. */
   text: z.string().optional(),
   /** Structured output template; may reference `{{response}}`. */
@@ -226,8 +240,8 @@ export const projectSchema = z
     project.tools.forEach((tool, toolIndex) => {
       dupes(tool.inputs.map((i) => ({ key: i.name })), `tools.${toolIndex}.inputs`);
       if (tool.action.type === "http") {
-        const { url, body, text, structured } = tool.action;
-        const outside = JSON.stringify([url, body ?? null, text ?? null, structured ?? null]);
+        const { url, body, text, structured, lookup } = tool.action;
+        const outside = JSON.stringify([url, body ?? null, text ?? null, structured ?? null, lookup ?? null]);
         if (/\{\{\s*secrets\./.test(outside)) {
           ctx.addIssue({
             code: "custom",

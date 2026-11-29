@@ -102,17 +102,24 @@ async function runHttp(
   const doFetch = adapters.fetch ?? (typeof fetch === "function" ? fetch : undefined);
   if (!doFetch) throw new ToolError("HTTP calls are not available in this runtime.");
 
-  let url: URL;
-  try {
-    url = new URL(renderString(action.url, context));
-  } catch {
-    throw new ToolError(`The URL template did not produce a valid URL.`);
+  const timeoutMs = adapters.httpTimeoutMs ?? 10_000;
+  const maxBytes = adapters.maxResponseBytes ?? 1_000_000;
+
+  // An optional first request, e.g. "where is this city?", whose answer the main request uses.
+  if (action.lookup) {
+    const lookupUrl = allowedUrl(action.lookup.url, context, adapters);
+    const found = await fetchParsed(doFetch, lookupUrl, { method: "GET" }, timeoutMs, maxBytes);
+    if (!found.response.ok) {
+      return { text: `${lookupUrl.host} answered ${found.response.status} ${found.response.statusText}`.trim(), isError: true };
+    }
+    const value = action.lookup.path ? lookup(found.parsed, action.lookup.path) : found.parsed;
+    if (value === undefined || value === null) {
+      return { text: renderString(action.lookup.notFound ?? "Nothing was found.", context) };
+    }
+    context = { ...context, lookup: value };
   }
-  if (url.protocol !== "https:" && url.protocol !== "http:") {
-    throw new ToolError(`Only http and https URLs are allowed.`);
-  }
-  const allowed = adapters.allowUrl ? adapters.allowUrl(url) : true;
-  if (!allowed) throw new ToolError(`Calls to ${url.host} are not allowed in this runtime.`);
+
+  const url = allowedUrl(action.url, context, adapters);
 
   const headers: Record<string, string> = {};
   const secrets = adapters.secrets ?? {};
@@ -137,33 +144,7 @@ async function runHttp(
     }
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), adapters.httpTimeoutMs ?? 10_000);
-  let response: Response;
-  let raw: string;
-  try {
-    response = await doFetch(url.toString(), {
-      method: action.method,
-      headers,
-      body,
-      signal: controller.signal,
-      redirect: "error",
-    });
-    raw = await readLimited(response, adapters.maxResponseBytes ?? 1_000_000);
-  } catch (error) {
-    if (error instanceof ToolError) throw error;
-    const reason = controller.signal.aborted ? "timed out" : (error as Error).message;
-    throw new ToolError(`The request to ${url.host} failed: ${reason}`);
-  } finally {
-    clearTimeout(timer);
-  }
-
-  let parsed: unknown = raw;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    /* not JSON: keep text */
-  }
+  const { response, raw, parsed } = await fetchParsed(doFetch, url, { method: action.method, headers, body }, timeoutMs, maxBytes);
 
   if (!response.ok) {
     const message = (parsed as { message?: unknown })?.message;
@@ -177,6 +158,53 @@ async function runHttp(
     text: action.text !== undefined ? renderString(action.text, responseContext) : typeof shaped === "string" ? shaped : JSON.stringify(shaped, null, 2),
     structured: action.structured === undefined ? undefined : renderValue(action.structured, responseContext),
   };
+}
+
+/** Renders a URL template and checks it against the runtime's rules. */
+function allowedUrl(template: string, context: Record<string, unknown>, adapters: Adapters): URL {
+  let url: URL;
+  try {
+    url = new URL(renderString(template, context));
+  } catch {
+    throw new ToolError(`The URL template did not produce a valid URL.`);
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    throw new ToolError(`Only http and https URLs are allowed.`);
+  }
+  const allowed = adapters.allowUrl ? adapters.allowUrl(url) : true;
+  if (!allowed) throw new ToolError(`Calls to ${url.host} are not allowed in this runtime.`);
+  return url;
+}
+
+/** One request with a timeout and a size cap. The body is parsed as JSON when it is JSON. */
+async function fetchParsed(
+  doFetch: typeof fetch,
+  url: URL,
+  init: { method: string; headers?: Record<string, string>; body?: string },
+  timeoutMs: number,
+  maxBytes: number,
+): Promise<{ response: Response; raw: string; parsed: unknown }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let response: Response;
+  let raw: string;
+  try {
+    response = await doFetch(url.toString(), { ...init, signal: controller.signal, redirect: "error" });
+    raw = await readLimited(response, maxBytes);
+  } catch (error) {
+    if (error instanceof ToolError) throw error;
+    const reason = controller.signal.aborted ? "timed out" : (error as Error).message;
+    throw new ToolError(`The request to ${url.host} failed: ${reason}`);
+  } finally {
+    clearTimeout(timer);
+  }
+  let parsed: unknown = raw;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    /* not JSON: keep text */
+  }
+  return { response, raw, parsed };
 }
 
 const SECRET_TOKEN = /\{\{\s*secrets\.([A-Za-z_][A-Za-z0-9_]*)/g;
