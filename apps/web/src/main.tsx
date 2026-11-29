@@ -8,8 +8,6 @@ import { ExtraTool } from "./course/ExtraTool";
 import { RealData } from "./course/RealData";
 import { Welcome } from "./course/Welcome";
 import { ErrorBoundary } from "./components/ErrorBoundary";
-import { Landing } from "./pages/Landing";
-import { Studio } from "./pages/Studio";
 import "./styles.css";
 import "./course/course.css";
 
@@ -27,10 +25,6 @@ function App() {
   if (hash.startsWith("#/tool")) return <ExtraTool />;
   if (hash.startsWith("#/data")) return <RealData />;
   if (hash.startsWith("#/connect")) return <Connect />;
-  // The first version of the studio. Not linked from the course; kept until its
-  // tester, inspector and palette are folded into the "what's next" area.
-  if (hash.startsWith("#/studio")) return <Studio />;
-  if (hash.startsWith("#/old")) return <Landing />;
   return <Welcome />;
 }
 
