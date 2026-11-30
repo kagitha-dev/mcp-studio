@@ -78,6 +78,14 @@ export const httpActionSchema = z.object({
   /** Structured output template; may reference `{{response}}`. */
   structured: z.unknown().optional(),
   /**
+   * For a reply that is a list: a template rendered once per item, as
+   * `{{item.field}}`, one line each. `text` can then place the lines with
+   * `{{list}}` and their number with `{{count}}`; without `text`, the lines
+   * are the reply. An empty list replies with `empty`.
+   */
+  each: z.string().optional(),
+  empty: z.string().optional(),
+  /**
    * Trims the reply before templating, so the model gets only what it needs:
    * `path` picks a part of the JSON (e.g. `items`), `fields` keeps named
    * fields of each item (dotted paths allowed; the key is the last segment),
@@ -240,8 +248,8 @@ export const projectSchema = z
     project.tools.forEach((tool, toolIndex) => {
       dupes(tool.inputs.map((i) => ({ key: i.name })), `tools.${toolIndex}.inputs`);
       if (tool.action.type === "http") {
-        const { url, body, text, structured, lookup } = tool.action;
-        const outside = JSON.stringify([url, body ?? null, text ?? null, structured ?? null, lookup ?? null]);
+        const { url, body, text, structured, lookup, each, empty } = tool.action;
+        const outside = JSON.stringify([url, body ?? null, text ?? null, structured ?? null, lookup ?? null, each ?? null, empty ?? null]);
         if (/\{\{\s*secrets\./.test(outside)) {
           ctx.addIssue({
             code: "custom",

@@ -305,3 +305,13 @@ select.c-input { appearance: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) { .course * { transition: none !important; animation: none !important; } }
+
+/* Chapter 1: ticks for what the GitHub tool sends back, and replies that are a list of lines. */
+.c-ticks { margin: 0; border: 0; padding: 16px 18px; background: var(--c-ground); border-radius: 20px; display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.c-ticks legend { float: left; width: 100%; padding: 0; margin-bottom: 4px; font-size: 16px; font-weight: 800; color: var(--c-text); }
+.c-tick { min-height: 44px; display: inline-flex; align-items: center; gap: 10px; padding: 0 16px 0 12px; background: #fff; border-radius: 999px; font-size: 16px; font-weight: 700; color: var(--c-text); cursor: pointer; }
+.c-tick input { width: 22px; height: 22px; accent-color: var(--c-primary); }
+.c-tick:has(input:disabled) { color: var(--c-muted); cursor: default; }
+.c-bubble.c-bubble-list { font-size: 15px; font-weight: 600; line-height: 1.6; }
+.c-chat-line.c-chat-wait { color: var(--c-muted); }
+.c-next .c-nav { margin-top: 8px; }

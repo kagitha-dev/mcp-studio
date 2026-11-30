@@ -29,7 +29,7 @@ Optional: `title`, `annotations` (`readOnlyHint`, `destructiveHint`, `idempotent
 | `type` | Fields | Runs where |
 | --- | --- | --- |
 | `template` | `text`, `structured?` | Everywhere |
-| `http` | `method`, `url`, `headers?`, `body?`, `lookup?` (a first GET whose answer the main request reads as `{{lookup.field}}`), `text?`, `structured?`, `shape?` | Browser; hosted only for allowlisted hosts |
+| `http` | `method`, `url`, `headers?`, `body?`, `lookup?` (a first GET whose answer the main request reads as `{{lookup.field}}`), `text?`, `each?`, `empty?`, `structured?`, `shape?` | Browser; hosted only for allowlisted hosts |
 | `sql` | `query` with `?` placeholders, `params` (input names, in order), or `queryFrom` (an input holding the whole query); `allowWrites` (default false) | Browser (SQLite WASM), local runner |
 | `file` | `operation` (`read` / `list` / `search`), `path`, `query?` | Browser (virtual or granted folder), local runner |
 | `script` | `code` (function body receiving `input`) | Browser sandbox, local runner |
@@ -37,6 +37,14 @@ Optional: `title`, `annotations` (`readOnlyHint`, `destructiveHint`, `idempotent
 ### HTTP response shaping
 
 `shape` trims an API reply before anything else sees it, so the model gets only what it needs: `path` picks part of the JSON (`"items"`), `fields` keeps named fields of each item (dotted paths allowed; the key is the last segment, so `user.login` becomes `login`), `limit` caps a list. `{{response}}` and the default text then refer to the shaped value.
+
+### HTTP list replies
+
+When the (shaped) reply is a list, `each` is a template rendered once per item as `{{item.field}}`, one line each, so the model reads lines and not raw JSON. `text` can place the lines with `{{list}}` and their number with `{{count}}`; without `text` the lines are the reply. An empty list replies with `empty`.
+
+```json
+{ "type": "http", "url": "https://api.github.com/users/{{username | url}}/repos", "each": "{{item.name}} | {{item.language | dash}}", "text": "{{count}} projects by {{username}}:\n{{list}}", "empty": "{{username}} has no public projects." }
+```
 
 ### Secrets
 
@@ -48,7 +56,7 @@ Without `allowWrites`, a query must be a single `SELECT` (or `WITH` / `EXPLAIN`)
 
 ### Templates
 
-`{{ path | filter }}`. Inputs are available by name (`{{city}}`) and as `{{input.city}}`; HTTP actions also get `{{response...}}` and `{{status}}`. Filters: `url`, `json`, `upper`, `lower`, `trim`. In `structured` and HTTP `body`, a string that is exactly one token keeps the value's type (`"{{response.tempC}}"` stays a number).
+`{{ path | filter }}`. Inputs are available by name (`{{city}}`) and as `{{input.city}}`; HTTP actions also get `{{response...}}` and `{{status}}`. Filters: `url`, `json`, `upper`, `lower`, `trim`, `dash` (shows `-` when the value is missing). In `structured` and HTTP `body`, a string that is exactly one token keeps the value's type (`"{{response.tempC}}"` stays a number).
 
 There is no code execution in templates.
 

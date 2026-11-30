@@ -17,6 +17,8 @@ const FILTERS: Record<string, Filter> = {
   upper: (v) => stringify(v).toUpperCase(),
   lower: (v) => stringify(v).toLowerCase(),
   trim: (v) => stringify(v).trim(),
+  /** Shows a dash where a value is missing, so a line never ends in a gap. */
+  dash: (v) => stringify(v) || "-",
 };
 
 export const TEMPLATE_FILTERS = Object.keys(FILTERS);

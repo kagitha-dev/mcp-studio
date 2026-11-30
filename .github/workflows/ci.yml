@@ -44,12 +44,19 @@ jobs:
           python ../python-client/client.py | tee client.log
           grep -q "Reply: Hello, Asha! Welcome aboard." client.log
           kill %1
+      - name: Python server with the GitHub tool starts
+        # It is not called: that would ask GitHub. Starting it proves the code loads on the SDK.
+        run: |
+          cd "$RUNNER_TEMP/export/python-github"
+          timeout 5 python server.py || [ $? -eq 124 ]
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
       - name: Java server compiles
         run: mvn -B -ntp -f "$RUNNER_TEMP/export/java/pom.xml" compile
+      - name: Java server with the GitHub tool compiles
+        run: mvn -B -ntp -f "$RUNNER_TEMP/export/java-github/pom.xml" compile
       - name: Java server answers a tool call
         run: |
           mvn -B -ntp -f "$RUNNER_TEMP/export/java/pom.xml" exec:java &

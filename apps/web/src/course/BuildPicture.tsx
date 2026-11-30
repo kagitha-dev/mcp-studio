@@ -8,7 +8,7 @@ import { course } from "./state";
 export function Blueprint({ part }: { part?: Part }) {
   const state = useStore(course, (s) => s);
   const picture = blueprint(state, part);
-  const { server, client, host, person, service } = picture;
+  const { server, client, host, person, service, serviceName } = picture;
   const now = (piece: Part) => (part === piece ? " now" : "");
 
   const clientPiece = client ? (
@@ -111,7 +111,7 @@ export function Blueprint({ part }: { part?: Part }) {
         {(service || part === "service") && (
           <>
             <Wire />
-            {service ? <Piece className={`c-bp-piece${now("service")}`} icon={<Cloud size={34} />} kind="Outside service" name="Today's weather" /> : <Ghost icon={<Cloud size={26} />} kind="Outside service" when="Not added yet" />}
+            {service ? <Piece className={`c-bp-piece${now("service")}`} icon={<Cloud size={34} />} kind="Outside service" name={serviceName} /> : <Ghost icon={<Cloud size={26} />} kind="Outside service" when="Not added yet" />}
           </>
         )}
       </div>

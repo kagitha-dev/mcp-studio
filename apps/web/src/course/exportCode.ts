@@ -3,7 +3,7 @@
  * MCP SDK: Python or Java. Pure functions, so tests and CI can build the
  * generated projects for real.
  */
-import { allTools, hasWeather, WEATHER, type CourseInput, type CourseState, type CourseTool } from "./state";
+import { allTools, GITHUB, hasWeather, REPO_FIELDS, WEATHER, type CourseInput, type CourseState, type CourseTool, type RepoField } from "./state";
 
 export type Language = "python" | "java";
 /** Which piece the learner is taking home. */
@@ -60,6 +60,18 @@ export function replyParts(state: Replying): Part[] {
 /** A double-quoted string literal that is valid in both Python and Java. */
 const quote = (text: string) => JSON.stringify(text);
 
+/* ---------- The GitHub tool ---------- */
+
+const usesGithub = (state: CourseState) => allTools(state).some((tool) => tool.kind === "github");
+/** True when any tool asks a service on the internet. */
+const asksInternet = (state: CourseState) => hasWeather(state) || usesGithub(state);
+/** The GitHub address without the user and the question mark part, which the code adds itself. */
+const GITHUB_USERS = GITHUB.url.slice(0, GITHUB.url.indexOf("{{"));
+const GITHUB_REPOS_QUERY = GITHUB.url.slice(GITHUB.url.indexOf("?") + 1);
+const githubFields = (tool: CourseTool): RepoField[] => REPO_FIELDS.map((field) => field.id).filter((id) => (tool.fields ?? []).includes(id));
+/** The sentences around the list, with the user's name dropped in by the code. */
+const around = (template: string) => template.split("{{username}}") as [string, string];
+
 /* ---------- Python ---------- */
 
 function pythonValue(part: { input: CourseInput; filter?: string }): string {
@@ -83,6 +95,34 @@ function pythonReply(state: Replying): string {
 
 function pythonTool(tool: CourseTool): string {
   const params = tool.inputs.map((input) => `${input.name}: ${input.type === "number" ? "float" : "str"}`).join(", ");
+  if (tool.kind === "github") {
+    const parts: Record<RepoField, string> = {
+      language: `{repo['language'] or '-'}`,
+      stars: `stars: {repo['stargazers_count']}`,
+      description: `{repo['description'] or '-'}`,
+      link: `{repo['html_url']}`,
+    };
+    const line = ["{repo['name']}", ...githubFields(tool).map((field) => parts[field])].join(" | ");
+    const [headBefore, headAfter] = around(GITHUB.heading);
+    const [emptyBefore, emptyAfter] = around(GITHUB.empty);
+    return `# A tool that fetches real data: it asks GitHub on the internet.
+@mcp.tool(description=${quote(tool.description.trim())})
+def ${tool.name}(username: str) -> str:
+    try:
+        repos = _ask("${GITHUB_USERS}" + quote(username) + "/repos", sort="updated", per_page=10)
+    except HTTPError as error:
+        if error.code == 404:
+            return f"GitHub has no user called {username}."
+        return f"GitHub answered {error.code}. It allows about 60 questions an hour without signing in."
+    except OSError as error:
+        return f"GitHub could not be reached: {error}"
+    if not repos:
+        return f"${emptyBefore}{username}${emptyAfter}"
+    # The result: one line for each project, with only what the AI needs.
+    lines = [f"${line}" for repo in repos]
+    return f"${headBefore}{username}${headAfter}\\n" + "\\n".join(lines)
+`;
+  }
   if (tool.kind === "weather") {
     return `# A tool that fetches real data: it asks a weather service on the internet.
 @mcp.tool(description=${quote(tool.description.trim())})
@@ -112,14 +152,14 @@ def ${tool.name}(${params}) -> str:
 }
 
 function pythonServer(state: CourseState): string {
-  const weather = hasWeather(state);
+  const weather = asksInternet(state);
   const tools = allTools(state);
   return `"""${state.serverName}: an MCP server, built in MCP Studio."""
 ${
   weather
     ? `
 import json
-from urllib.parse import urlencode
+${usesGithub(state) ? "from urllib.error import HTTPError\n" : ""}from urllib.parse import ${usesGithub(state) ? "quote, " : ""}urlencode
 from urllib.request import urlopen
 `
     : ""
@@ -132,7 +172,7 @@ ${
   weather
     ? `
 
-def _ask(url: str, **params) -> dict:
+def _ask(url: str, **params):
     """Asks a web service a question and reads its JSON answer."""
     with urlopen(f"{url}?{urlencode(params)}", timeout=10) as reply:
         return json.load(reply)
@@ -184,7 +224,7 @@ claude mcp add --transport http ${state.serverName} ${url}
 
 Then ask the app something your tool can help with. It will find your tools by itself.
 Step-by-step help: https://mcp.kagitha.com/#/connect
-${hasWeather(state) ? "\nWeather data comes from Open-Meteo (https://open-meteo.com), free and with no sign-up.\n" : ""}`;
+${usesGithub(state) ? "\nProject lists come from GitHub's public API (https://docs.github.com/en/rest), with no sign-in. It allows about 60 questions an hour from one internet connection.\n" : ""}${hasWeather(state) ? "\nWeather data comes from Open-Meteo (https://open-meteo.com), free and with no sign-up.\n" : ""}`;
 }
 
 function pythonReadme(state: CourseState): string {
@@ -247,8 +287,8 @@ ${pad}    "required", List.of(${required}))`;
 }
 
 function javaTool(tool: CourseTool): string {
-  const reply = tool.kind === "weather" ? `weather(text(request.arguments().get("city")))` : javaReply(tool);
-  return `        // ${tool.kind === "weather" ? "A tool that fetches real data: it asks a weather service on the internet." : "The description is what the AI reads to decide when to use the tool."}
+  const reply = tool.kind === "weather" ? `weather(text(request.arguments().get("city")))` : tool.kind === "github" ? `projects(text(request.arguments().get("username")))` : javaReply(tool);
+  return `        // ${tool.kind === "weather" ? "A tool that fetches real data: it asks a weather service on the internet." : tool.kind === "github" ? "A tool that fetches real data: it asks GitHub on the internet." : "The description is what the AI reads to decide when to use the tool."}
         private final McpSyncTool ${tool.name} = McpSyncTool.of(
             Tool.builder(${quote(tool.name)}, ${javaSchema(tool)})
                 .description(${quote(tool.description.trim())})
@@ -284,7 +324,10 @@ const JAVA_WEATHER = `
     static String get(HttpClient http, String url) throws Exception {
         return http.send(HttpRequest.newBuilder(URI.create(url)).build(), HttpResponse.BodyHandlers.ofString()).body();
     }
+`;
 
+/** Picks one number out of a JSON answer. A bigger project would use a JSON library. */
+const JAVA_NUMBER = `
     /** Picks one number out of a JSON answer. A bigger project would use a JSON library. */
     static String number(String json, String name) {
         Matcher match = Pattern.compile("\\"" + name + "\\"\\\\s*:\\\\s*(-?[0-9.]+)").matcher(json);
@@ -292,8 +335,60 @@ const JAVA_WEATHER = `
     }
 `;
 
+/** The Java method behind the GitHub tool. It reads GitHub's answer with the standard library only. */
+function javaGithub(tool: CourseTool): string {
+  const parts: Record<RepoField, string> = {
+    language: `string(project, "language")`,
+    stars: `"stars: " + number(project, "stargazers_count")`,
+    description: `string(project, "description")`,
+    link: `"https://github.com/" + string(project, "full_name")`,
+  };
+  const line = [`string(project, "name")`, ...githubFields(tool).map((field) => parts[field])].join(` + " | " + `);
+  const [headBefore, headAfter] = around(GITHUB.heading);
+  const [emptyBefore, emptyAfter] = around(GITHUB.empty);
+  return `
+    /** Asks GitHub on the internet for a user's public projects. */
+    static String projects(String username) {
+        try {
+            HttpClient http = HttpClient.newHttpClient();
+            HttpRequest question = HttpRequest.newBuilder(URI.create("${GITHUB_USERS}" + URLEncoder.encode(username, StandardCharsets.UTF_8) + "/repos?${GITHUB_REPOS_QUERY}"))
+                .header("Accept", "application/vnd.github+json")
+                .build();
+            HttpResponse<String> answer = http.send(question, HttpResponse.BodyHandlers.ofString());
+            if (answer.statusCode() == 404) {
+                return "GitHub has no user called " + username + ".";
+            }
+            if (answer.statusCode() != 200) {
+                return "GitHub answered " + answer.statusCode() + ". It allows about 60 questions an hour without signing in.";
+            }
+            // In GitHub's answer, each project starts with its name and then its full name.
+            // A bigger project would use a JSON library to read it.
+            String[] projects = answer.body().split("(?=\\"name\\"\\\\s*:\\\\s*\\"[^\\"]*\\"\\\\s*,\\\\s*\\"full_name\\")");
+            // The result: one line for each project, with only what the AI needs.
+            StringBuilder lines = new StringBuilder();
+            for (int i = 1; i < projects.length; i++) {
+                String project = projects[i];
+                lines.append("\\n").append(${line});
+            }
+            if (lines.length() == 0) {
+                return ${quote(emptyBefore)} + username + ${quote(emptyAfter)};
+            }
+            return ${quote(headBefore)} + username + ${quote(headAfter)} + lines;
+        } catch (Exception error) {
+            return "GitHub could not be reached: " + error.getMessage();
+        }
+    }
+
+    /** Picks one piece of text out of a JSON answer. A dash stands for "nothing there". */
+    static String string(String json, String name) {
+        Matcher match = Pattern.compile("\\"" + name + "\\"\\\\s*:\\\\s*\\"((?:[^\\"\\\\\\\\]|\\\\\\\\.)*)\\"").matcher(json);
+        return match.find() ? match.group(1).replace("\\\\\\"", "\\"").replace("\\\\\\\\", "\\\\") : "-";
+    }
+`;
+}
+
 function javaMain(state: CourseState): string {
-  const weather = hasWeather(state);
+  const weather = asksInternet(state);
   const tools = allTools(state);
   return `package studio;
 
@@ -385,7 +480,7 @@ ${tools.map((tool) => `            if (${quote(tool.name)}.equals(name)) return 
         }
         return String.valueOf(value);
     }
-${weather ? JAVA_WEATHER : ""}}
+${hasWeather(state) ? JAVA_WEATHER : ""}${tools.filter((tool) => tool.kind === "github").slice(0, 1).map(javaGithub).join("")}${weather ? JAVA_NUMBER : ""}}
 `;
 }
 

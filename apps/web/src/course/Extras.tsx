@@ -19,7 +19,7 @@ export function YourTools({ state }: { state: CourseState }) {
           <li key={tool.name} className="c-toolcard">
             <strong className="c-toolcard-name">{tool.name}</strong>
             <span>{tool.description}</span>
-            {tool.kind === "weather" && <span className="c-hint">Fetches real data from the internet.</span>}
+            {tool.kind && <span className="c-hint">Fetches real data from the internet.</span>}
             {index > 0 && (
               <div className="c-nav">
                 {!tool.kind && (
@@ -43,7 +43,7 @@ export function YourTools({ state }: { state: CourseState }) {
         )}
         {!hasWeather(state) && (
           <a className="c-btn c-btn-dashed" href="#/data">
-            Add a tool that fetches real data
+            {state.source === "github" ? "Add a weather tool" : "Add a tool that fetches real data"}
           </a>
         )}
       </div>
@@ -55,7 +55,7 @@ export function YourTools({ state }: { state: CourseState }) {
 const EXTRAS = [
   { href: "#/servers", name: "Explore real servers", about: "Look inside a file server, a database server and a GitHub server, and try their tools.", needsServer: false },
   { href: "#/connect", name: "Use it in a real AI app", about: "Run your server on your computer and plug it into Claude Code, VS Code or Cursor.", needsServer: true },
-  { href: "#/data", name: "Fetch real data", about: "Give your server a tool that asks a live weather service on the internet.", needsServer: true },
+  { href: "#/data", name: "Fetch real data", about: "Give your server a second tool that fetches real data: one that asks a live weather service.", needsServer: true },
   { href: "#/tool", name: "Add another tool", about: "Teach your server a second skill, so the model has to choose between them.", needsServer: true },
 ];
 

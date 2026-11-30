@@ -1,8 +1,11 @@
 import { createServer, handleHttpRequest, parseProject, type McpServer } from "@mcp-studio/core";
 import { describe, expect, it } from "vitest";
 import { blueprint } from "../src/course/blueprint";
-import { allTools, buildProject, dataProblem, freshCourse, identifier, previewReply, problem, serverSlug, toArguments, toolProblem, weatherTool } from "../src/course/state";
+import { allTools, buildProject, dataProblem, freshCourse, GITHUB_START, GREETING_START, githubAsk, identifier, previewReply, problem, serverSlug, toArguments, toolProblem, weatherTool } from "../src/course/state";
 import { Runtime, resultOf, type Transport } from "../src/runtime/runtime";
+
+/** The course as it was before the GitHub tool: a first tool that fills in a sentence. Still offered as "start simpler". */
+const greeting = () => ({ ...freshCourse(), ...GREETING_START, inputs: GREETING_START.inputs.map((input) => ({ ...input })), fields: [...GREETING_START.fields] });
 
 function inProcess(): Transport {
   let server: McpServer | null = null;
@@ -18,7 +21,7 @@ function inProcess(): Transport {
 
 describe("course chapter 1", () => {
   it("the starter server is valid and answers a real tools/call", async () => {
-    const state = freshCourse();
+    const state = greeting();
     const built = buildProject(state);
     expect(built.ok).toBe(true);
     if (!built.ok) return;
@@ -30,7 +33,7 @@ describe("course chapter 1", () => {
   });
 
   it("previews the reply with the example values", () => {
-    expect(previewReply(freshCourse())).toBe("Hello, Asha! Welcome aboard.");
+    expect(previewReply(greeting())).toBe("Hello, Asha! Welcome aboard.");
   });
 
   it("cleans names as they are typed", () => {
@@ -44,7 +47,7 @@ describe("course chapter 1", () => {
   });
 
   it("explains what blocks each step in plain words", () => {
-    const state = freshCourse();
+    const state = greeting();
     for (const step of [1, 2, 3, 4]) expect(problem(state, step)).toBeNull();
     expect(problem({ ...state, serverName: "" }, 1)).toMatch(/name/);
     expect(problem({ ...state, toolDescription: "hi" }, 2)).toMatch(/Describe/);
@@ -58,7 +61,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { exportFiles, PINNED, replyParts } from "../src/course/exportCode";
 
 describe("code export", () => {
-  const state = freshCourse();
+  const state = greeting();
 
   it("writes a Python project on the official SDK", () => {
     const files = Object.fromEntries(exportFiles(state, "python").map((f) => [f.path, f.content]));
@@ -164,11 +167,11 @@ import { introduction, sampleRequest, sendAsClient, toolsSeen } from "../src/cou
 import { clientProblem, clientUnlocked, DONE_STEP } from "../src/course/state";
 
 describe("course chapter 2: the client", () => {
-  const state = { ...freshCourse(), step: DONE_STEP, clientName: "asha-client" };
+  const state = { ...greeting(), step: DONE_STEP, clientName: "asha-client" };
   const runtime = () => new Runtime(state.serverName, inProcess());
 
   it("opens only after chapter 1 is done", () => {
-    expect(clientUnlocked(freshCourse())).toBe(false);
+    expect(clientUnlocked(greeting())).toBe(false);
     expect(clientUnlocked(state)).toBe(true);
   });
 
@@ -215,11 +218,11 @@ describe("course chapter 2: the client", () => {
 import { CLIENT_DONE_STEP, hostProblem, hostUnlocked } from "../src/course/state";
 
 describe("course chapter 3: the host", () => {
-  const ready = { ...freshCourse(), step: DONE_STEP, clientStep: CLIENT_DONE_STEP };
+  const ready = { ...greeting(), step: DONE_STEP, clientStep: CLIENT_DONE_STEP };
 
   it("opens only after chapters 1 and 2 are done", () => {
-    expect(hostUnlocked(freshCourse())).toBe(false);
-    expect(hostUnlocked({ ...freshCourse(), step: DONE_STEP })).toBe(false);
+    expect(hostUnlocked(greeting())).toBe(false);
+    expect(hostUnlocked({ ...greeting(), step: DONE_STEP })).toBe(false);
     expect(hostUnlocked(ready)).toBe(true);
   });
 
@@ -238,7 +241,7 @@ describe("course chapter 3: the host", () => {
 
 describe("more than one tool", () => {
   const extra = { name: "shout", description: "Repeats a word in capital letters.", inputs: [{ name: "word", type: "string" as const, example: "hi" }], reply: "{{word | upper}}!", ask: "Shout the word hi." };
-  const state = { ...freshCourse(), step: DONE_STEP, extraTools: [extra] };
+  const state = { ...greeting(), step: DONE_STEP, extraTools: [extra] };
 
   it("lists and runs every tool on the server", async () => {
     const runtime = new Runtime(state.serverName, inProcess());
@@ -258,7 +261,7 @@ describe("more than one tool", () => {
 });
 
 describe("a tool that fetches real data", () => {
-  const state = { ...freshCourse(), step: DONE_STEP, extraTools: [weatherTool(["greet"])] };
+  const state = { ...greeting(), step: DONE_STEP, extraTools: [weatherTool(["greet"])] };
 
   /** Stands in for the weather service, and records what it was asked. */
   function withService(places: unknown[] | undefined) {
@@ -303,7 +306,7 @@ describe("a tool that fetches real data", () => {
   });
 
   it("asks the learner to add and run it before moving on", () => {
-    expect(dataProblem(freshCourse(), 2)).toMatch(/Add the tool/);
+    expect(dataProblem(greeting(), 2)).toMatch(/Add the tool/);
     expect(dataProblem(state, 2)).toBeNull();
     expect(dataProblem(state, 3)).toMatch(/Run/);
     expect(dataProblem({ ...state, weatherRan: true }, 3)).toBeNull();
@@ -367,7 +370,7 @@ describe("links back to kagitha", () => {
 
 describe("the picture of what is being built", () => {
   it("starts as a server with no tools, and gains a piece at each step", () => {
-    const state = freshCourse();
+    const state = greeting();
     expect(blueprint(state, "server")).toMatchObject({ server: { name: "my-first-server", tools: [], working: false }, client: null, host: null, person: null, service: false });
     expect(blueprint({ ...state, step: 2 }, "server").server.tools).toEqual([{ name: "greet", inputs: null, reply: null, real: false }]);
     expect(blueprint({ ...state, step: 3 }, "server").server.tools[0]).toMatchObject({ inputs: ["name"], reply: null });
@@ -376,18 +379,18 @@ describe("the picture of what is being built", () => {
   });
 
   it("follows the name as the learner types it", () => {
-    expect(blueprint({ ...freshCourse(), serverName: "My_Weather_Server" }, "server").server.name).toBe("My_Weather_Server");
+    expect(blueprint({ ...greeting(), serverName: "My_Weather_Server" }, "server").server.name).toBe("My_Weather_Server");
   });
 
   it("adds the client in chapter 2, with the messages it has sent", () => {
-    const done = { ...freshCourse(), step: 6 };
+    const done = { ...greeting(), step: DONE_STEP };
     expect(blueprint(done, "server").client).toBeNull();
     expect(blueprint(done, "client").client).toEqual({ name: "my-first-client", sent: [] });
     expect(blueprint({ ...done, clientStep: 4, clientSent: ["tools/list", "server/discover"] }, "client").client?.sent).toEqual(["server/discover", "tools/list"]);
   });
 
   it("adds the host, then the person, in chapter 3", () => {
-    const state = { ...freshCourse(), step: 6, clientStep: 7 };
+    const state = { ...greeting(), step: DONE_STEP, clientStep: 7 };
     expect(blueprint(state, "client").host).toBeNull();
     expect(blueprint(state, "host")).toMatchObject({ host: { name: "my-first-app", connected: false }, person: null });
     expect(blueprint({ ...state, hostStep: 3, hostConnected: true }, "host")).toMatchObject({ host: { connected: true }, person: { ask: "Please say hello to Ravi.", answer: null } });
@@ -395,11 +398,132 @@ describe("the picture of what is being built", () => {
   });
 
   it("shows added tools and the outside service once the weather tool is on the server", () => {
-    const state = { ...freshCourse(), step: 6 };
+    const state = { ...greeting(), step: DONE_STEP };
     const withWeather = blueprint({ ...state, extraTools: [weatherTool([])] }, "service");
     expect(withWeather.service).toBe(true);
     expect(withWeather.server.tools.map((tool) => tool.name)).toEqual(["greet", "get_weather"]);
     expect(withWeather.server.tools[1]?.real).toBe(true);
     expect(blueprint(state, "service").service).toBe(false);
+  });
+});
+
+import { DEMO_USER, SAVED_REPOS, listed, namesIn, troubleIn, troubleWords, writeReply } from "../src/course/github";
+import { CHAPTER_1_STEPS, restoreFrom } from "../src/course/state";
+
+describe("chapter 1 with the GitHub tool", () => {
+  const github = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as typeof fetch;
+  const call = async (state: ReturnType<typeof freshCourse>, doFetch: typeof fetch, username = "asha") => {
+    const built = buildProject(state);
+    if (!built.ok) throw new Error(built.issues[0]?.message);
+    const server = createServer(built.project, { adapters: { fetch: doFetch } });
+    const transport: Transport = { async load() {}, send: (request) => handleHttpRequest(server, request) };
+    return new Runtime(state.serverName, transport).send("tools/call", { name: state.toolName, arguments: { username } }, "tester");
+  };
+  const repos = [
+    { name: "one", full_name: "asha/one", language: "Java", stargazers_count: 3, description: "First", html_url: "https://github.com/asha/one", owner: { login: "asha" } },
+    { name: "two", full_name: "asha/two", language: null, stargazers_count: 0, description: null, html_url: "https://github.com/asha/two", owner: { login: "asha" } },
+  ];
+
+  it("starts with a tool that lists a GitHub user's projects, and an opener before step 1", () => {
+    const state = freshCourse();
+    expect(state).toMatchObject({ opened: false, step: 1, toolName: "list_repos", source: "github", ask: githubAsk("kagitha-dev") });
+    expect(GITHUB_START.inputs[0]).toMatchObject({ name: "username", example: DEMO_USER });
+    for (const step of [1, 2, 3, 4]) expect(problem(state, step)).toBeNull();
+    expect(CHAPTER_1_STEPS).toBe(6);
+  });
+
+  it("asks GitHub and replies with one line for each project", async () => {
+    let asked = "";
+    const exchange = await call(freshCourse(), (async (url: string) => ((asked = url), new Response(JSON.stringify(repos)))) as unknown as typeof fetch);
+    expect(asked).toBe("https://api.github.com/users/asha/repos?sort=updated&per_page=10");
+    expect(exchange.kind).toBe("ok");
+    expect(resultOf(exchange)?.content[0].text).toBe("Projects by asha on GitHub, most recently updated first:\none | Java | stars: 3 | First\ntwo | - | stars: 0 | -");
+  });
+
+  it("sends back only the details the learner ticked", async () => {
+    const exchange = await call({ ...freshCourse(), fields: ["link"] }, github(200, repos));
+    expect(resultOf(exchange)?.content[0].text).toContain("one | https://github.com/asha/one\ntwo | https://github.com/asha/two");
+  });
+
+  it("previews exactly what the server will reply", async () => {
+    const state = freshCourse();
+    const exchange = await call(state, github(200, repos));
+    expect(writeReply(repos, state.fields, "asha")).toBe(resultOf(exchange)?.content[0].text);
+    expect(namesIn(writeReply(SAVED_REPOS, state.fields, DEMO_USER))).toEqual(SAVED_REPOS.map((repo) => repo.name));
+    expect(listed(["a", "b", "c"])).toBe("a, b and c");
+  });
+
+  it("says so when the user has no projects", async () => {
+    const exchange = await call(freshCourse(), github(200, []));
+    expect(resultOf(exchange)?.content[0].text).toBe("asha has no public projects on GitHub.");
+  });
+
+  it("explains a wrong username and a used-up allowance in plain words", async () => {
+    const missing = await call(freshCourse(), github(404, { message: "Not Found" }), "nobody");
+    expect(missing.kind).toBe("tool-error");
+    expect(troubleIn(resultOf(missing)?.content[0].text)).toBe("missing");
+    expect(troubleWords("missing", "nobody")).toMatch(/no user called "nobody"/);
+    const limited = await call(freshCourse(), github(403, { message: "API rate limit exceeded for 1.2.3.4." }));
+    expect(troubleIn(resultOf(limited)?.content[0].text)).toBe("limit");
+  });
+
+  it("needs a username input to ask GitHub, and lets the learner switch to a sentence", () => {
+    const state = freshCourse();
+    expect(problem({ ...state, inputs: [] }, 4)).toMatch(/called "username"/);
+    expect(problem({ ...state, inputs: [], source: "sentence", reply: "Hello!" }, 4)).toBeNull();
+  });
+
+  it("asks the learner to run the tool, then to see a vague description fail", () => {
+    const state = freshCourse();
+    expect(problem(state, 5)).toMatch(/Send it/);
+    expect(problem({ ...state, ran: true }, 5)).toBeNull();
+    expect(problem(state, 6)).toMatch(/choice/);
+    expect(problem({ ...state, sawVague: true }, 6)).toBeNull();
+  });
+
+  it("shows GitHub as the outside service from the step that sets it up", () => {
+    const state = freshCourse();
+    expect(blueprint({ ...state, step: 3 }, "server")).toMatchObject({ service: false });
+    const at4 = blueprint({ ...state, step: 4 }, "server");
+    expect(at4).toMatchObject({ service: true, serviceName: "GitHub" });
+    expect(at4.server.tools[0]).toMatchObject({ name: "list_repos", reply: null, real: true });
+    expect(blueprint({ ...state, step: DONE_STEP, extraTools: [weatherTool([])] }, "service").serviceName).toBe("GitHub and Today's weather");
+  });
+
+  it("keeps what a learner made before the GitHub tool existed", () => {
+    const old = { ...greeting(), v: 3 } as Record<string, unknown>;
+    for (const key of ["opened", "source", "fields", "sawVague"]) delete old[key];
+    expect(restoreFrom({ ...old, step: 6 })).toMatchObject({ step: DONE_STEP, source: "sentence", toolName: "greet", opened: true, sawVague: true });
+    expect(restoreFrom({ ...old, step: 3 })).toMatchObject({ step: 3, source: "sentence", opened: true });
+    // Someone who had not started gets the new course.
+    expect(restoreFrom({ ...old, step: 1 })).toMatchObject({ toolName: "list_repos", opened: false });
+    expect(restoreFrom(null)).toEqual(freshCourse());
+  });
+
+  it("writes the GitHub tool into the Python and Java servers", () => {
+    const state = freshCourse();
+    const python = exportFiles(state, "python")[0]!.content;
+    expect(python).toContain("def list_repos(username: str) -> str:");
+    expect(python).toContain('repos = _ask("https://api.github.com/users/" + quote(username) + "/repos", sort="updated", per_page=10)');
+    expect(python).toContain("from urllib.error import HTTPError");
+    expect(python).toContain(`lines = [f"{repo['name']} | {repo['language'] or '-'} | stars: {repo['stargazers_count']} | {repo['description'] or '-'}" for repo in repos]`);
+    const java = exportFiles(state, "java")[0]!.content;
+    expect(java).toContain('projects(text(request.arguments().get("username")))');
+    expect(java).toContain("static String projects(String username) {");
+    expect(java).toContain("static String number(String json, String name) {");
+    expect(java).toContain('"/repos?sort=updated&per_page=10"');
+    expect(exportFiles(state, "python").find((file) => file.path === "README.md")!.content).toContain("GitHub's public API");
+  });
+
+  // CI compiles these. It does not run them, because they would call GitHub.
+  it.runIf(Boolean(process.env.EXPORT_OUT))("writes the GitHub sample projects to disk", () => {
+    const state = { ...freshCourse(), fields: ["language", "stars", "description", "link"] as const, extraTools: [weatherTool(["list_repos"])] };
+    for (const language of ["python", "java"] as const) {
+      for (const file of exportFiles({ ...state, fields: [...state.fields] }, language, "server")) {
+        const target = join(process.env.EXPORT_OUT!, `${language}-github`, file.path);
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, file.content);
+      }
+    }
   });
 });

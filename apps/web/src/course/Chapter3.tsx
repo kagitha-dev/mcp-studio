@@ -6,6 +6,7 @@ import { Answer, ToolCard } from "./Chapter2";
 import { sendAsClient, toolsSeen, type ToolSeen } from "./client";
 import { AppBubble, Arrow, Messenger, Model, Person, Shell, Toolbox } from "./Shell";
 import { CHAPTER_3_STEPS, course, goToHost, HOST_DONE_STEP, hostProblem, hostUnlocked, startOver, update, type CourseState } from "./state";
+import { listed, namesIn } from "./github";
 import { ExtrasList } from "./Extras";
 import { Progress, StartOver, StepCard } from "./ui";
 
@@ -348,7 +349,10 @@ function FillStep({ state }: { state: CourseState }) {
       const exchange = await sendAsClient(state, "tools/call", { name: tool.name, arguments: args });
       const text = resultOf(exchange)?.content?.map((part: { text?: string }) => part.text ?? "").join("\n") ?? "";
       if (exchange.kind !== "ok") throw new Error(text || errorOf(exchange)?.message || "Your server couldn't answer.");
-      update({ hostArgs: values, hostResult: text, hostAnswer: text });
+      // A model answers in its own words. For a list of projects, start the learner off with a sentence, not the raw list.
+      const names = state.source === "github" && tool.name === state.toolName ? namesIn(text) : [];
+      const answer = names.length > 0 ? `${String(args.username ?? "They")} has ${names.length} public ${names.length === 1 ? "project" : "projects"} on GitHub: ${listed(names)}.` : text;
+      update({ hostArgs: values, hostResult: text, hostAnswer: answer });
     } catch (error) {
       setProblem((error as Error).message);
     } finally {
@@ -464,7 +468,7 @@ function TripStep({ state }: { state: CourseState }) {
         </>
       ),
     },
-    { icon: <Toolbox size={40} />, who: state.serverName, text: <>runs the tool and sends back "{state.hostResult}"</> },
+    { icon: <Toolbox size={40} />, who: state.serverName, text: state.hostResult.includes("\n") ? "runs the tool and sends back the result" : <>runs the tool and sends back "{state.hostResult}"</> },
     { icon: <Model size={40} />, who: "The model", text: "reads the result and writes a reply" },
     { icon: <Person size={40} />, who: "The person", text: <>sees "{state.hostAnswer}"</> },
   ];

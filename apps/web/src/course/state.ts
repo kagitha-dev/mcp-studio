@@ -13,7 +13,10 @@ export interface CourseInput {
   example: string;
 }
 
-/** A tool added after chapter 1: one the learner wrote, or the weather tool that fetches real data. */
+/** The details of a GitHub project the learner's tool can send back. The name is always sent. */
+export type RepoField = "language" | "stars" | "description" | "link";
+
+/** A tool on the learner's server: one that fills in a sentence, or one that fetches real data (GitHub projects, the weather). */
 export interface CourseTool {
   name: string;
   description: string;
@@ -22,23 +25,34 @@ export interface CourseTool {
   reply: string;
   /** Something a person might type that this tool can help with. Used in chapter 3. */
   ask: string;
-  kind?: "weather";
+  kind?: "weather" | "github";
+  /** For the GitHub tool: which details of each project it sends back. */
+  fields?: RepoField[];
 }
 
 /** Bumped when the shape of saved progress changes. */
-const SAVE_VERSION = 3;
+const SAVE_VERSION = 4;
 
 export interface CourseState {
   v: number;
-  /** 1-5 are the steps of chapter 1; 6 is the "chapter done" screen. */
+  /** False until the learner has been through (or skipped) the opener that shows an AI app with and without a server. */
+  opened: boolean;
+  /** 1-6 are the steps of chapter 1; 7 is the "chapter done" screen. */
   step: number;
   serverName: string;
   toolName: string;
   toolDescription: string;
   inputs: CourseInput[];
+  /** Where the first tool gets its answer: it asks GitHub, or it fills in a fixed sentence. */
+  source: "github" | "sentence";
+  /** For "github": which details of each project the tool sends back. */
+  fields: RepoField[];
+  /** For "sentence": what the tool replies. */
   reply: string;
   /** True once the learner has run their tool successfully. */
   ran: boolean;
+  /** True once the learner has seen that a vague description leaves the tool unused. */
+  sawVague: boolean;
   /** Chapter 2. Steps 1-5, then 6 is its "chapter done" screen. */
   clientName: string;
   clientStep: number;
@@ -67,7 +81,7 @@ export interface CourseState {
   seenServers: string[];
 }
 
-export const CHAPTER_1_STEPS = 5;
+export const CHAPTER_1_STEPS = 6;
 export const DONE_STEP = CHAPTER_1_STEPS + 1;
 export const MAX_INPUTS = 3;
 export const CHAPTER_2_STEPS = 6;
@@ -79,23 +93,60 @@ export const DATA_DONE_STEP = DATA_STEPS + 1;
 /** Tools the learner can write themselves, counting the first one. The weather tool is on top of this. */
 export const MAX_OWN_TOOLS = 3;
 
+/** The details the learner can tick, with the field GitHub calls each one and how it reads in a line. */
+export const REPO_FIELDS: { id: RepoField; label: string; api: string; line: string }[] = [
+  { id: "language", label: "Language", api: "language", line: "{{item.language | dash}}" },
+  { id: "stars", label: "Stars", api: "stargazers_count", line: "stars: {{item.stargazers_count}}" },
+  { id: "description", label: "What it is about", api: "description", line: "{{item.description | dash}}" },
+  { id: "link", label: "Link", api: "html_url", line: "{{item.html_url}}" },
+];
+
+/** The first tool the course suggests: it lists a person's public projects on GitHub. */
+export const GITHUB_START = {
+  toolName: "list_repos",
+  toolDescription: "Lists the public projects of a GitHub user. Use when the user asks what someone has on GitHub.",
+  inputs: [{ name: "username", type: "string", example: "kagitha-dev" }] as CourseInput[],
+  source: "github",
+  fields: ["language", "stars", "description"] as RepoField[],
+  reply: "I would list the projects of {{username}} here.",
+  ask: "What projects does kagitha-dev have on GitHub?",
+} as const;
+
+/** The smallest possible tool, for a learner who wants to start simpler. */
+export const GREETING_START = {
+  toolName: "greet",
+  toolDescription: "Says hello to a person by name. Use when the user asks to greet someone.",
+  inputs: [{ name: "name", type: "string", example: "Asha" }] as CourseInput[],
+  source: "sentence",
+  fields: GITHUB_START.fields,
+  reply: "Hello, {{name}}! Welcome aboard.",
+  ask: "Please say hello to Ravi.",
+} as const;
+
+/** The request a person might type for the GitHub tool, about a given user. */
+export const githubAsk = (username: string) => `What projects does ${username} have on GitHub?`;
+
 export function freshCourse(): CourseState {
   return {
     v: SAVE_VERSION,
+    opened: false,
     step: 1,
     serverName: "my-first-server",
-    toolName: "greet",
-    toolDescription: "Says hello to a person by name. Use when the user asks to greet someone.",
-    inputs: [{ name: "name", type: "string", example: "Asha" }],
-    reply: "Hello, {{name}}! Welcome aboard.",
+    toolName: GITHUB_START.toolName,
+    toolDescription: GITHUB_START.toolDescription,
+    inputs: GITHUB_START.inputs.map((input) => ({ ...input })),
+    source: GITHUB_START.source,
+    fields: [...GITHUB_START.fields],
+    reply: GITHUB_START.reply,
     ran: false,
+    sawVague: false,
     clientName: "my-first-client",
     clientStep: 1,
     clientSent: [],
     hostName: "my-first-app",
     hostStep: 1,
     hostConnected: false,
-    ask: "Please say hello to Ravi.",
+    ask: GITHUB_START.ask,
     hostChose: false,
     hostArgs: {},
     hostResult: "",
@@ -110,10 +161,27 @@ export function freshCourse(): CourseState {
 const STORAGE_KEY = "mcp-studio.course.v1";
 
 function restore(): CourseState {
-  const saved = safeStorage.read<Partial<CourseState>>(STORAGE_KEY);
+  return restoreFrom(safeStorage.read<Partial<CourseState>>(STORAGE_KEY));
+}
+
+/** Turns saved progress, from this version of the course or an older one, into the course as it is now. */
+export function restoreFrom(saved: Partial<CourseState> | null | undefined): CourseState {
   const base = freshCourse();
   if (!saved || typeof saved !== "object" || !Array.isArray(saved.inputs)) return base;
+  const from = saved.v ?? 1;
+  // Before version 4 the first tool was always a sentence, chapter 1 had five steps and there was no opener.
+  // Someone who had not started yet gets the new course; anyone else keeps what they made.
+  if (from < 4 && (Number(saved.step) || 1) <= 1 && !saved.ran) return base;
   const merged = { ...base, ...saved, v: SAVE_VERSION };
+  if (from < 4) {
+    merged.source = "sentence";
+    merged.fields = [...GITHUB_START.fields];
+    merged.opened = true;
+    if (Number(saved.step) >= 6) merged.step = DONE_STEP;
+    merged.sawVague = Number(saved.step) >= 6;
+  }
+  if (merged.source !== "github" && merged.source !== "sentence") merged.source = "sentence";
+  merged.fields = Array.isArray(merged.fields) ? REPO_FIELDS.map((field) => field.id).filter((id) => merged.fields.includes(id)) : [...GITHUB_START.fields];
   // Version 1 had five steps in chapter 2. Someone who finished it then has still finished it.
   if ((saved.v ?? 1) < 2 && Number(saved.clientStep) >= 6) merged.clientStep = CLIENT_DONE_STEP;
   merged.step = Math.min(Math.max(Number(merged.step) || 1, 1), DONE_STEP);
@@ -130,7 +198,7 @@ function restore(): CourseState {
 export const course = createStore<CourseState>(restore());
 course.subscribe(() => safeStorage.write(STORAGE_KEY, course.get()));
 
-const NOT_THE_SERVER = new Set(["v", "step", "ran", "clientName", "clientStep", "clientSent", "hostName", "hostStep", "hostConnected", "ask", "hostChose", "hostArgs", "hostResult", "hostAnswer", "extraTools", "dataStep", "weatherRan", "seenServers"]);
+const NOT_THE_SERVER = new Set(["v", "opened", "sawVague", "step", "ran", "clientName", "clientStep", "clientSent", "hostName", "hostStep", "hostConnected", "ask", "hostChose", "hostArgs", "hostResult", "hostAnswer", "extraTools", "dataStep", "weatherRan", "seenServers"]);
 
 export function update(patch: Partial<CourseState>) {
   // Any change to the server means the last test run no longer proves it works.
@@ -224,7 +292,7 @@ export function identifier(text: string): string {
 
 /** Words that mean something in Python or Java, so they can't name a tool or an input in exported code. */
 const RESERVED = new Set(
-  "False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield match case mcp json urlencode urlopen abstract boolean byte catch char const default do double enum extends final float goto implements instanceof int interface long native new package private protected public short static strictfp super switch synchronized this throw throws transient void volatile var record true false null".split(" "),
+  "False None True quote and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield match case mcp json urlencode urlopen abstract boolean byte catch char const default do double enum extends final float goto implements instanceof int interface long native new package private protected public short static strictfp super switch synchronized this throw throws transient void volatile var record true false null".split(" "),
 );
 const reserved = (name: string) => (RESERVED.has(name) ? `"${name}" is a word that code already uses. Pick a different name.` : null);
 
@@ -244,18 +312,29 @@ export function problem(state: CourseState, step: number): string | null {
     if (taken) return taken;
     if (new Set(names).size !== names.length) return "Two inputs have the same name.";
   }
-  if (step === 4) {
+  if (step === 4 && state.source === "github") {
+    if (!state.inputs.some((input) => input.name === "username" && input.type === "string")) return 'To ask GitHub, your tool needs a text input called "username". Go back a step and add it, or pick a fixed sentence.';
+  }
+  if (step === 4 && state.source === "sentence") {
     if (!state.reply.trim()) return "Write what your tool should reply.";
     const known = new Set(state.inputs.map((input) => input.name));
     const unknown = referencedNames(state.reply).find((name) => !known.has(name));
     if (unknown) return `Your reply uses {{${unknown}}}, but your tool has no input called "${unknown}".`;
   }
+  if (step === 5 && !state.ran) return "Send it to your server first.";
+  if (step === 6 && !state.sawVague) return "Make your choice first.";
   return null;
+}
+
+/** Starts the first tool again as the GitHub tool or the greeting tool. */
+export function startWith(start: typeof GITHUB_START | typeof GREETING_START) {
+  update({ toolName: start.toolName, toolDescription: start.toolDescription, inputs: start.inputs.map((input) => ({ ...input })), source: start.source, fields: [...start.fields], reply: start.reply, ask: start.ask });
 }
 
 /** The first tool, from chapter 1, in the same shape as the ones added later. */
 export function mainTool(state: CourseState): CourseTool {
-  return { name: state.toolName, description: state.toolDescription, inputs: state.inputs, reply: state.reply, ask: state.ask };
+  const tool: CourseTool = { name: state.toolName, description: state.toolDescription, inputs: state.inputs, reply: state.reply, ask: state.ask };
+  return state.source === "github" ? { ...tool, kind: "github", fields: state.fields } : tool;
 }
 
 /** Every tool on the learner's server, the first one first. */
@@ -267,9 +346,46 @@ export function hasWeather(state: CourseState): boolean {
   return state.extraTools.some((tool) => tool.kind === "weather");
 }
 
-/** The tools the learner wrote themselves, without the weather tool. */
+/** The tools the learner wrote themselves, without the weather tool. The first tool always counts. */
 export function ownTools(state: CourseState): CourseTool[] {
-  return allTools(state).filter((tool) => !tool.kind);
+  return allTools(state).filter((tool, index) => index === 0 || !tool.kind);
+}
+
+/** The outside services the learner's tools ask, in plain words. Empty when every tool fills in a sentence. */
+export function outsideServices(state: CourseState): string[] {
+  const kinds = allTools(state).map((tool) => tool.kind);
+  return [...(kinds.includes("github") ? ["GitHub"] : []), ...(kinds.includes("weather") ? ["Today's weather"] : [])];
+}
+
+/**
+ * The address the GitHub tool asks, and how it writes its reply: one line for
+ * each project. Public, with no sign-in; about 60 questions an hour from one
+ * internet connection. https://docs.github.com/en/rest/repos/repos
+ */
+export const GITHUB = {
+  url: "https://api.github.com/users/{{username | url}}/repos?sort=updated&per_page=10",
+  heading: "Projects by {{username}} on GitHub, most recently updated first:",
+  empty: "{{username}} has no public projects on GitHub.",
+} as const;
+
+const chosen = (fields: RepoField[]) => REPO_FIELDS.filter((field) => fields.includes(field.id));
+
+/** The line written for each project: its name, then the details the learner ticked. */
+export function repoLine(fields: RepoField[]): string {
+  return ["{{item.name}}", ...chosen(fields).map((field) => field.line)].join(" | ");
+}
+
+/** The GitHub tool's action in the project file. */
+export function githubAction(fields: RepoField[]) {
+  return {
+    type: "http",
+    url: GITHUB.url,
+    headers: { Accept: "application/vnd.github+json" },
+    shape: { fields: ["name", ...chosen(fields).map((field) => field.api)], limit: 10 },
+    each: repoLine(fields),
+    text: `${GITHUB.heading}\n{{list}}`,
+    empty: GITHUB.empty,
+  };
 }
 
 /** The two addresses the weather tool asks. Free, with no sign-up: https://open-meteo.com */
@@ -320,7 +436,9 @@ function projectTool(tool: CourseTool) {
       ...(input.example ? { description: `For example: ${input.example}` } : {}),
     })),
     action:
-      tool.kind === "weather"
+      tool.kind === "github"
+        ? githubAction(tool.fields ?? [])
+        : tool.kind === "weather"
         ? {
             type: "http",
             lookup: { url: `${WEATHER.findPlace}?name={{city | url}}&count=1`, path: "results.0", notFound: WEATHER.notFound },

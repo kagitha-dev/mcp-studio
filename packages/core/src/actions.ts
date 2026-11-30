@@ -153,9 +153,17 @@ async function runHttp(
   }
 
   const shaped = action.shape ? shapeValue(parsed, action.shape) : parsed;
-  const responseContext = { ...context, response: shaped, status: response.status };
+  const responseContext: Record<string, unknown> = { ...context, response: shaped, status: response.status };
+  // A list reply can be written one line per item, so the model reads sentences and not raw JSON.
+  let lines: string | undefined;
+  if (action.each !== undefined && Array.isArray(shaped)) {
+    if (shaped.length === 0 && action.empty !== undefined) return { text: renderString(action.empty, responseContext) };
+    lines = shaped.map((item) => renderString(action.each!, { ...responseContext, item })).join("\n");
+    responseContext.list = lines;
+    responseContext.count = shaped.length;
+  }
   return {
-    text: action.text !== undefined ? renderString(action.text, responseContext) : typeof shaped === "string" ? shaped : JSON.stringify(shaped, null, 2),
+    text: action.text !== undefined ? renderString(action.text, responseContext) : lines !== undefined ? lines : typeof shaped === "string" ? shaped : JSON.stringify(shaped, null, 2),
     structured: action.structured === undefined ? undefined : renderValue(action.structured, responseContext),
   };
 }

@@ -2,7 +2,7 @@
  * The picture beside every step: what the learner has built so far, worked out
  * from their progress. A piece is in the picture from the step that makes it.
  */
-import { CLIENT_DONE_STEP, DONE_STEP, HOST_DONE_STEP, allTools, clientUnlocked, hasWeather, hostUnlocked, previewReply, type CourseState } from "./state";
+import { CLIENT_DONE_STEP, DONE_STEP, HOST_DONE_STEP, allTools, clientUnlocked, hasWeather, hostUnlocked, outsideServices, previewReply, type CourseState } from "./state";
 
 export type Part = "server" | "client" | "host" | "service";
 
@@ -24,6 +24,8 @@ export interface Blueprint {
   /** The person using the host, once they have something to say. */
   person: { ask: string; answer: string | null } | null;
   service: boolean;
+  /** What the outside service is, e.g. "GitHub". */
+  serviceName: string;
   /** One line about the newest piece. */
   news: string;
 }
@@ -39,8 +41,8 @@ export function blueprint(state: CourseState, part?: Part): Blueprint {
           {
             name: state.toolName || "…",
             inputs: state.step >= 3 ? state.inputs.map((input) => input.name).filter(Boolean) : null,
-            reply: state.step >= 4 ? previewReply(state) : null,
-            real: false,
+            reply: state.step >= 4 && state.source === "sentence" ? previewReply(state) : null,
+            real: state.step >= 4 && state.source === "github",
           },
         ]
       : [];
@@ -49,8 +51,8 @@ export function blueprint(state: CourseState, part?: Part): Blueprint {
     .map((tool) => ({
       name: tool.name,
       inputs: tool.inputs.map((input) => input.name),
-      reply: tool.kind === "weather" ? null : previewReply(tool),
-      real: tool.kind === "weather",
+      reply: tool.kind ? null : previewReply(tool),
+      real: Boolean(tool.kind),
     }));
 
   const clientStarted = clientUnlocked(state) && (part === "client" || state.clientStep > 1);
@@ -58,12 +60,16 @@ export function blueprint(state: CourseState, part?: Part): Blueprint {
   const hostDone = hostStarted && state.hostStep >= HOST_DONE_STEP;
   const asked = hostStarted && state.hostStep >= 3 && state.ask.trim() !== "";
 
+  // The first tool reaches its service from the step that sets it up; tools added later already do.
+  const services = outsideServices(state).filter((name) => name !== "GitHub" || state.step >= 4 || state.extraTools.some((tool) => tool.kind === "github"));
+
   return {
     server: { name: state.serverName || "…", tools: [...first, ...(serverDone ? extra : [])], working: state.ran || serverDone },
     client: clientStarted ? { name: state.clientName || "…", sent: MESSAGES.filter((kind) => state.clientSent.includes(kind)) } : null,
     host: hostStarted ? { name: state.hostName.trim() || "…", connected: state.hostConnected } : null,
     person: asked ? { ask: state.ask.trim(), answer: state.hostStep >= 6 && state.hostAnswer.trim() ? state.hostAnswer.trim() : null } : null,
-    service: hasWeather(state),
+    service: services.length > 0,
+    serviceName: services.join(" and "),
     news: news(state, part, { clientStarted, hostStarted, hostDone }),
   };
 }
@@ -85,8 +91,9 @@ function news(state: CourseState, part: Part | undefined, at: { clientStarted: b
     return sent === 1 ? "Your client has sent its first message." : `Your client has sent ${sent} kinds of message.`;
   }
   if (state.step >= DONE_STEP) return "Your server is built. Next comes the piece that talks to it.";
-  if (state.step === 5) return state.ran ? "Your server answered. It works." : "Everything is in place. Run it to switch it on.";
-  if (state.step === 4) return "New: what your tool says back.";
+  if (state.step === 6) return state.sawVague ? "The description is what gets your tool used." : "Same server. Would an AI still pick your tool?";
+  if (state.step === 5) return state.ran ? (state.source === "github" ? "Your server asked GitHub and passed the answer back." : "Your server was asked, and it answered.") : "Everything is in place. Now someone has to ask.";
+  if (state.step === 4) return state.source === "github" ? "New: your tool asks GitHub for its answer." : "New: what your tool says back.";
   if (state.step === 3) return "New: what your tool needs to know.";
   if (state.step === 2) return "New: your server has its first tool.";
   return "This is your server. It can't do anything yet.";

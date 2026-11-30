@@ -4,7 +4,7 @@ import { siteLink } from "../kagitha/links";
 import { useStore } from "../lib/store";
 import { Blueprint } from "./BuildPicture";
 import type { Part } from "./blueprint";
-import { CLIENT_DONE_STEP, DONE_STEP, HOST_DONE_STEP, allTools, clientUnlocked, course, hasWeather, hostUnlocked, type CourseState } from "./state";
+import { CLIENT_DONE_STEP, DONE_STEP, HOST_DONE_STEP, allTools, clientUnlocked, course, hostUnlocked, outsideServices, type CourseState } from "./state";
 
 export type { Part };
 const PART_OF_CHAPTER: Record<number, Part> = { 1: "server", 2: "client", 3: "host" };
@@ -91,7 +91,7 @@ function BigPicture({ part }: { part?: Part }) {
     { id: "server", word: "Server", about: "Offers tools and does the work when asked.", when: "Chapter 1", href: "#/learn", open: true, status: status("server", serverDone), name: state.serverName },
     { id: "client", word: "Client", about: "Carries messages between the AI app and a server.", when: "Chapter 2", href: "#/client", open: clientUnlocked(state), status: status("client", clientDone), name: state.clientName },
     { id: "host", word: "Host", about: "The AI app a person uses. It holds the model, which decides, and the client.", when: "Chapter 3", href: "#/host", open: hostUnlocked(state), status: status("host", hostDone), name: state.hostName },
-    { id: "service", word: "Outside service", about: "Where a tool can go to fetch real data, such as today's weather.", when: "An extra, after chapter 1", href: "#/data", open: serverDone, status: status("service", hasWeather(state)) },
+    { id: "service", word: "Outside service", about: "Where a tool can go to fetch real data, such as GitHub projects or today's weather.", when: "Chapter 1", href: "#/learn", open: true, status: status("service", serverDone && outsideServices(state).length > 0) },
   ];
   const of = (id: Part) => pieces.find((piece) => piece.id === id)!;
   const current = part ? of(part) : undefined;
@@ -179,7 +179,7 @@ function serverLine(state: CourseState, status: Status): string {
 }
 
 function Badge({ piece }: { piece: { status: Status; when: string } }) {
-  return <span className={`c-map-badge ${piece.status}`}>{piece.status === "now" ? "Building now" : piece.status === "done" ? "Built" : piece.when.replace(/^An extra.*/, "Extra")}</span>;
+  return <span className={`c-map-badge ${piece.status}`}>{piece.status === "now" ? "Building now" : piece.status === "done" ? "Built" : piece.when}</span>;
 }
 
 function MapNode({ icon, title, note, piece }: { icon: ReactNode; title: string; note: string; piece?: { status: Status; when: string } }) {

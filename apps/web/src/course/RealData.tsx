@@ -63,7 +63,15 @@ function WhyStep({ state }: { state: CourseState }) {
       title="Tools can fetch real things"
       lead={
         <>
-          Your <strong>{state.toolName}</strong> tool always fills in the same sentence. Most real tools go and get something: today's weather, an order, a file. They ask another service on the internet, called an <strong>API</strong>.
+          {state.source === "github" ? (
+            <>
+              Your <strong>{state.toolName}</strong> tool already goes and gets something: it asks GitHub. A service on the internet that a program can ask is called an <strong>API</strong>. Here is a second one, for the weather.
+            </>
+          ) : (
+            <>
+              Your <strong>{state.toolName}</strong> tool always fills in the same sentence. Most real tools go and get something: today's weather, an order, a file. They ask another service on the internet, called an <strong>API</strong>.
+            </>
+          )}
         </>
       }
       next="Next: add a weather tool"

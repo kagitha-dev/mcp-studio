@@ -182,3 +182,42 @@ describe("project validation", () => {
     expect(parseProject({ formatVersion: 1, server: { name: "s" }, tools: [tool, tool] }).ok).toBe(false);
   });
 });
+
+describe("http list replies", () => {
+  const project = {
+    formatVersion: 1,
+    server: { name: "repos" },
+    tools: [
+      {
+        name: "list_repos",
+        description: "Lists the public projects of a GitHub user",
+        inputs: [{ name: "username", type: "string", required: true }],
+        action: {
+          type: "http",
+          url: "https://api.example.com/users/{{username | url}}/repos",
+          shape: { fields: ["name", "language"], limit: 2 },
+          each: "{{item.name}} | {{item.language | dash}}",
+          text: "{{count}} projects by {{username}}:\n{{list}}",
+          empty: "{{username}} has no public projects.",
+        },
+      },
+    ],
+  };
+  const answering = (body: unknown): Adapters => ({ fetch: (async () => new Response(JSON.stringify(body))) as typeof fetch });
+
+  it("writes one line per item, with a dash where a value is missing", async () => {
+    const result = await callTool(project, "list_repos", { username: "asha" }, answering([{ name: "one", language: "Java", size: 3 }, { name: "two", language: null }, { name: "three" }]));
+    expect(result.content[0].text).toBe("2 projects by asha:\none | Java\ntwo | -");
+  });
+
+  it("says so when the list is empty", async () => {
+    const result = await callTool(project, "list_repos", { username: "asha" }, answering([]));
+    expect(result.content[0].text).toBe("asha has no public projects.");
+  });
+
+  it("keeps secrets out of the lines", () => {
+    const withSecret = structuredClone(project);
+    withSecret.tools[0]!.action.each = "{{secrets.TOKEN}}";
+    expect(parseProject(withSecret).ok).toBe(false);
+  });
+});
