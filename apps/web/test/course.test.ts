@@ -313,7 +313,7 @@ describe("a tool that fetches real data", () => {
   });
 });
 
-import { GALLERY } from "../src/course/gallery";
+import { GALLERY } from "../src/course/realServers";
 import { virtualFolder } from "../src/runtime/files";
 
 describe("real servers", () => {
@@ -525,5 +525,26 @@ describe("chapter 1 with the GitHub tool", () => {
         writeFileSync(target, file.content);
       }
     }
+  });
+});
+
+import { readdirSync } from "node:fs";
+
+describe("source files", () => {
+  // On Windows and macOS, "./course/Gallery" can open gallery.ts instead of Gallery.tsx.
+  it("have no two names in a folder that differ only by case or extension", () => {
+    const clashes: string[] = [];
+    const walk = (dir: string) => {
+      const seen = new Map<string, string>();
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (entry.isDirectory()) walk(join(dir, entry.name));
+        const key = entry.name.toLowerCase().replace(/\.(tsx?|jsx?)$/, "");
+        const other = seen.get(key);
+        if (other) clashes.push(`${join(dir, other)} and ${entry.name}`);
+        seen.set(key, entry.name);
+      }
+    };
+    walk(join(__dirname, "../src"));
+    expect(clashes).toEqual([]);
   });
 });

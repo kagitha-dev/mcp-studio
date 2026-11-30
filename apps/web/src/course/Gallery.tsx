@@ -5,7 +5,7 @@ import { gallery } from "../runtime/instances";
 import { errorOf, resultOf, type Exchange } from "../runtime/runtime";
 import { ToolCard } from "./Chapter2";
 import { toolsSeen, type ToolSeen } from "./client";
-import { GALLERY, galleryServer, type GalleryServer } from "./gallery";
+import { GALLERY, galleryServer, type GalleryServer } from "./realServers";
 import { AppBubble, Arrow, Cloud, Shell, Toolbox } from "./Shell";
 import { clientUnlocked, course, hostUnlocked, update, type CourseState } from "./state";
 import { Progress, RealMessages, Snippet, StepCard } from "./ui";
